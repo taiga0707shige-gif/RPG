@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>中世幻想ドラクエ風ソシャゲ RPG (LR実装・武器防具各50種・512px完全版)</title>
+<style>
+  :root {
+    --bg-stone: #181411; --parchment: #f5ebd6; --parchment-dark: #e2d1b0;
+    --ink: #24170e; --gold: #d4af37; --gold-bright: #ffe484;
+    --border-ornate: #8c6d3f; --dq-bg: #080814; --dq-border: #ffffff;
+  }
+  * {
+    box-sizing: border-box; margin: 0; padding: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  body {
+    background-color: var(--bg-stone);
+    background-image: radial-gradient(circle at 50% 40%, #2e261f 0%, #120e0b 100%);
+    color: var(--parchment); height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; overflow: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header {
+    background: linear-gradient(to bottom, #382a1d, #1f1710);
+    border-bottom: 3px solid var(--border-ornate); padding: 10px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 10px; z-index: 10;
+  }
+  .resources { display: flex; gap: 16px; font-size: 1.08rem; font-weight: bold; flex-wrap: wrap; }
+  .res-item span { color: var(--gold-bright); margin-left: 5px; }
+  .save-controls { display: flex; gap: 8px; }
+  button {
+    background: linear-gradient(to bottom, #63482b, #3d2b18); color: var(--parchment);
+    border: 2px solid var(--gold); padding: 10px 16px; min-height: 44px; border-radius: 10px;
+    cursor: pointer; font-weight: bold; font-size: 0.96rem;
+    transition: transform 0.08s ease, filter 0.1s ease;
+  }
+  button:active:not(:disabled) { transform: scale(0.96); filter: brightness(1.22); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .main-layout {
+    flex: 1; display: flex; padding: 12px; gap: 14px;
+    max-width: 1440px; width: 100%; margin: 0 auto; overflow: hidden;
+  }
+  .left-map-pane {
+    flex: 2.1; background: var(--parchment); color: var(--ink);
+    border: 4px double var(--border-ornate); border-radius: 14px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .map-header {
+    background: rgba(43, 29, 18, 0.12); padding: 10px 16px;
+    border-bottom: 2px solid rgba(140, 109, 63, 0.45);
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: bold; gap: 10px; flex-wrap: wrap; font-size: 1.02rem;
+  }
+  .map-scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; position: relative; padding: 24px 0; }
+  .map-canvas { position: relative; width: 100%; margin: 0 auto; }
+  .map-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .stage-node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; cursor: pointer; z-index: 2; padding: 8px; }
+  .node-pedestal { width: 102px; height: 30px; background: #a8936d; border: 2px solid var(--ink); border-radius: 50%; position: absolute; bottom: 0; z-index: 1; }
+  .node-circle { width: 62px; height: 62px; background: #fffdf9; border: 3px solid var(--ink); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.12rem; z-index: 2; writing-mode: vertical-rl; }
+  .stage-node.boss .node-circle { width: 78px; height: 78px; background: #4a0e0e; color: var(--gold-bright); border: 3px solid var(--gold); }
+  .stage-node.boss .node-pedestal { width: 126px; height: 34px; background: #5c3a21; }
+  .stage-node.cleared .node-circle { background: #d4cbb8; color: #6e6251; }
+  .stage-node.current .node-circle { background: #fff3cc; border-color: #c0392b; box-shadow: 0 0 16px rgba(192, 57, 43, 0.9); }
+  .stage-node.locked { opacity: 0.55; cursor: not-allowed; }
+  .node-label { margin-top: 8px; font-size: 0.88rem; font-weight: bold; background: #f5ebd6; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border-ornate); z-index: 3; white-space: nowrap; }
+  .right-menu-pane {
+    flex: 1; min-width: 310px; max-width: 410px;
+    background: linear-gradient(to bottom, #2c2219, #1c150f);
+    border: 3px solid var(--border-ornate); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column;
+    justify-content: space-between; align-items: center; gap: 10px; overflow-y: auto;
+  }
+  .gacha-circle-btn {
+    width: 126px; height: 126px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 35%, #942525 0%, #450c0c 75%, #240505 100%);
+    border: 4px double var(--gold-bright); color: var(--gold-bright);
+    font-size: 1.4rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .gacha-circle-btn small { font-size: 0.78rem; color: var(--parchment); margin-top: 4px; }
+  .dq-window { background-color: var(--dq-bg); color: #ffffff; border: 3px solid var(--dq-border); border-radius: 10px; box-shadow: 0 0 0 2px var(--dq-bg); padding: 10px 12px; line-height: 1.48; }
+  .fav-showcase { width: 100%; display: flex; align-items: center; gap: 12px; cursor: pointer; background: linear-gradient(135deg, #121226 0%, #080814 100%); }
+  .bottom-menu-grid { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .menu-rect-btn { width: 100%; padding: 11px 8px; min-height: 48px; font-size: 1.05rem; letter-spacing: 2px; background: linear-gradient(to bottom, var(--parchment), var(--parchment-dark)); color: var(--ink); border: 2px solid var(--border-ornate); position: relative; }
+  .badge-dot { position: absolute; top: -6px; right: -6px; background: #e53935; color: #fff; font-size: 0.75rem; padding: 2px 7px; border-radius: 12px; border: 1.5px solid #fff; letter-spacing: 0; }
+  @media (orientation: portrait) and (max-width: 1050px), (max-width: 820px) {
+    .main-layout { flex-direction: column; padding: 10px; gap: 10px; }
+    .left-map-pane { flex: 1.55; }
+    .right-menu-pane {
+      flex: none; max-width: 100%; min-width: 0;
+      flex-direction: row; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; padding: 10px 14px; gap: 10px;
+    }
+    .gacha-circle-btn { width: 96px; height: 96px; font-size: 1.15rem; }
+    .fav-showcase { flex: 1; min-width: 240px; }
+    .party-summary-win { flex: 1; min-width: 240px; }
+    .bottom-menu-grid { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .menu-rect-btn { font-size: 0.94rem; letter-spacing: 0; padding: 10px 4px; }
+  }
+  @media (orientation: landscape) and (min-width: 900px) {
+    .main-layout { padding: 14px 18px; gap: 16px; }
+    .right-menu-pane { min-width: 340px; max-width: 420px; padding: 16px; }
+    .card-grid { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 14px; }
+  }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(10, 8, 6, 0.88); display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px; }
+  .modal-overlay.active { display: flex; }
+  .modal-window { background: var(--parchment); color: var(--ink); border: 4px double var(--border-ornate); border-radius: 14px; width: 100%; max-width: 1080px; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-header { background: #2b1d12; color: var(--gold-bright); padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .modal-body { padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+  .rarity-R { color: #5c6b73; font-weight: bold; }
+  .rarity-SR { color: #0288d1; font-weight: bold; }
+  .rarity-SSR { color: #d81b60; font-weight: bold; text-shadow: 0 0 4px rgba(216,27,96,0.3); }
+  .rarity-UR { color: #8e24aa; font-weight: 900; text-shadow: 0 0 6px #ffd700; }
+  .rarity-LR { color: #d50000; font-weight: 900; text-shadow: 0 0 8px #ffea00, 0 0 12px #000; }
+  .elem-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.78rem; font-weight: bold; color: #fff; margin-right: 4px; }
+  .elem-火 { background: #d32f2f; } .elem-水 { background: #1976d2; } .elem-風 { background: #388e3c; } .elem-光 { background: #fbc02d; color: #222; } .elem-闇 { background: #512da8; }
+  .pixel-art { image-rendering: pixelated; border: 2px solid var(--border-ornate); border-radius: 8px; background: #14110e; display: block; margin: 5px auto; }
+  .res-badge { display: inline-block; font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: #2b1d12; color: #ffe484; margin-bottom: 4px; }
+  .equip-badge { background: #e8dfd1; border: 1px solid #8c6d3f; border-radius: 6px; padding: 4px 7px; font-size: 0.78rem; color: #3e2723; margin: 4px 0; font-weight: bold; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 14px; }
+  .parchment-card { background: #fbf5e8; border: 2px solid var(--border-ornate); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+  .parchment-card.sr-card { border: 2.5px solid #0288d1; background: #e1f5fe; }
+  .parchment-card.ssr-card { border: 2.5px solid #c2185b; background: #fff0f6; }
+  .parchment-card.ur-card { border: 3px solid #9c27b0; background: #f8ebfc; box-shadow: 0 0 14px rgba(156,39,176,0.35); }
+  .parchment-card.lr-card { border: 3.5px solid #d50000; background: linear-gradient(135deg, #fff8e1 0%, #ffebee 50%, #f3e5f5 100%); box-shadow: 0 0 18px rgba(213,0,0,0.55); }
+  .parchment-card.unowned { opacity: 0.45; filter: grayscale(0.95); }
+  .book-controls { background: #efe3c8; border: 1px solid #c7b28e; border-radius: 8px; padding: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .book-input-row { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .mini-btn { padding: 7px 12px; min-height: 40px; font-size: 0.86rem; }
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .gacha-anim-overlay { position: fixed; inset: 0; background: rgba(5, 4, 14, 0.97); z-index: 350; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px; cursor: pointer; user-select: none; }
+  .gacha-anim-overlay.active { display: flex; }
+  .gacha-anim-overlay.bg-SR { background: radial-gradient(circle, #0d3b66 0%, #040914 100%); }
+  .gacha-anim-overlay.bg-SSR { background: radial-gradient(circle, #5c4300 0%, #140a00 100%); }
+  .gacha-anim-overlay.bg-UR { background: linear-gradient(125deg, #4a0e5c, #121858, #004d40, #6a1b9a, #b71c1c); background-size: 400% 400%; animation: urRainbowBg 1.5s ease infinite, urScreenShake 0.2s infinite; }
+  .gacha-anim-overlay.bg-LR { background: radial-gradient(circle, #b71c1c 0%, #000000 55%, #ffd600 100%); animation: urScreenShake 0.15s infinite; }
+  .gacha-anim-overlay.weapon-mode { background: radial-gradient(circle, #3e2723 0%, #0d0705 100%); }
+  .gacha-anim-overlay.weapon-mode.bg-SR { background: radial-gradient(circle, #004d40 0%, #040d0b 100%); }
+  .gacha-anim-overlay.weapon-mode.bg-SSR { background: radial-gradient(circle, #6d3b00 0%, #170a00 100%); }
+  .gacha-anim-overlay.weapon-mode.bg-UR { background: linear-gradient(125deg, #b71c1c, #ff6f00, #4a148c, #006064, #ffd600); background-size: 400% 400%; animation: urRainbowBg 1.4s ease infinite, urScreenShake 0.2s infinite; }
+  .gacha-anim-overlay.armor-mode { background: radial-gradient(circle, #1a237e 0%, #050714 100%); }
+  .gacha-anim-overlay.armor-mode.bg-SR { background: radial-gradient(circle, #01579b 0%, #020b14 100%); }
+  .gacha-anim-overlay.armor-mode.bg-SSR { background: radial-gradient(circle, #827717 0%, #141200 100%); }
+  .gacha-anim-overlay.armor-mode.bg-UR { background: linear-gradient(125deg, #004d40, #1a237e, #ffd600, #880e4f); background-size: 400% 400%; animation: urRainbowBg 1.4s ease infinite, urScreenShake 0.2s infinite; }
+  @keyframes urRainbowBg { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+  @keyframes urScreenShake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-4px, 3px); } 75% { transform: translate(4px, -3px); } }
+  .gacha-skip-btn { position: absolute; top: 24px; right: 24px; z-index: 360; background: rgba(30, 22, 16, 0.92); border: 2px solid var(--gold-bright); color: var(--gold-bright); padding: 12px 20px; border-radius: 26px; font-size: 1.0rem; }
+  .gacha-counter-badge { position: absolute; top: 28px; left: 28px; font-size: 1.15rem; font-weight: bold; color: var(--gold-bright); background: rgba(0, 0, 0, 0.65); padding: 8px 16px; border-radius: 18px; border: 1px solid var(--border-ornate); }
+  .magic-circle { width: 230px; height: 230px; border-radius: 50%; border: 6px double #90a4ae; box-shadow: 0 0 25px #607d8b; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2.0rem; font-weight: bold; animation: spinCircle 0.55s ease-out forwards; }
+  .magic-circle.rank-SR { border: 8px solid #29b6f6; box-shadow: 0 0 55px #00b0ff, inset 0 0 35px #40c4ff; color: #81d4fa; animation: spinCircleSR 0.75s ease-out forwards; }
+  .magic-circle.rank-SSR { border: 10px double #ffd700; box-shadow: 0 0 85px #ffab00, 0 0 120px #ffd700, inset 0 0 50px #fff59d; color: #ffd700; animation: spinCircleSSR 1.0s ease-in-out forwards; }
+  .magic-circle.rank-UR { border: 12px double #ffffff; box-shadow: 0 0 100px #ff0080, 0 0 150px #00e5ff, 0 0 200px #ffd700; color: #fff; animation: spinCircleUR 1.3s ease-in-out forwards; }
+  .magic-circle.rank-LR { border: 14px double #ff1744; box-shadow: 0 0 120px #ff1744, 0 0 180px #ffd700, inset 0 0 60px #ffffff; color: #ffea00; animation: spinCircleUR 1.5s ease-in-out forwards; }
+
+  .forge-anvil { width: 230px; height: 230px; border-radius: 24px; border: 6px solid #ff8a65; background: radial-gradient(circle, #5d4037 0%, #1b0f0a 100%); box-shadow: 0 0 40px #ff5722; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.9rem; font-weight: bold; color: #ffccbc; animation: forgeStrike 0.6s ease-out forwards; }
+  .forge-anvil.rank-SR { border-color: #26c6da; box-shadow: 0 0 65px #00e5ff; color: #84ffff; animation: forgeStrikeSR 0.8s ease-out forwards; }
+  .forge-anvil.rank-SSR { border: 8px double #ffd700; box-shadow: 0 0 95px #ffab00, 0 0 130px #ffd700; color: #ffe57f; animation: forgeStrikeSSR 1.05s ease-in-out forwards; }
+  .forge-anvil.rank-UR { border: 10px double #ffffff; box-shadow: 0 0 110px #ff1744, 0 0 160px #00e5ff, 0 0 210px #ffd700; color: #ffffff; animation: forgeStrikeUR 1.35s ease-in-out forwards; }
+  @keyframes forgeStrike { 0% { transform: scale(1.4); opacity: 0.2; } 40% { transform: scale(0.92); opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
+  @keyframes forgeStrikeSR { 0% { transform: scale(1.5) rotate(-6deg); } 50% { transform: scale(0.95) rotate(4deg); opacity: 1; } 100% { transform: scale(1.3) rotate(0deg); opacity: 0; } }
+  @keyframes forgeStrikeSSR { 0% { transform: scale(1.6); filter: brightness(2); } 45% { transform: scale(0.92); opacity: 1; } 70% { transform: scale(1.1); } 100% { transform: scale(1.5); opacity: 0; } }
+  @keyframes forgeStrikeUR { 0% { transform: scale(1.8); filter: hue-rotate(0deg) brightness(2.5); } 50% { transform: scale(0.9); filter: hue-rotate(180deg); opacity: 1; } 100% { transform: scale(1.7); filter: hue-rotate(360deg); opacity: 0; } }
+
+  @keyframes spinCircle { 0% { transform: scale(0.3) rotate(0deg); opacity: 0.2; } 100% { transform: scale(1.4) rotate(540deg); opacity: 0; } }
+  @keyframes spinCircleSR { 0% { transform: scale(0.3) rotate(0deg); } 60% { transform: scale(1.15) rotate(540deg); opacity: 1; } 100% { transform: scale(1.7) rotate(720deg); opacity: 0; } }
+  @keyframes spinCircleSSR { 0% { transform: scale(0.2) rotate(0deg); } 50% { transform: scale(1.25) rotate(720deg); opacity: 1; } 100% { transform: scale(2.0) rotate(1080deg); opacity: 0; } }
+  @keyframes spinCircleUR { 0% { transform: scale(0.1) rotate(0deg); filter: hue-rotate(0deg); } 50% { transform: scale(1.3) rotate(720deg); filter: hue-rotate(180deg); opacity: 1; } 100% { transform: scale(2.3) rotate(1440deg); opacity: 0; } }
+  .gacha-single-reveal { display: flex; flex-direction: column; align-items: center; justify-content: center; animation: popInCard 0.3s ease-out forwards; max-width: 400px; width: 100%; padding: 22px; border-radius: 18px; background: radial-gradient(circle at 50% 30%, #2a1f16 0%, #120d09 100%); border: 3px solid var(--gold); }
+  .gacha-single-reveal.reveal-SR { border-color: #29b6f6; box-shadow: 0 0 40px rgba(41, 182, 246, 0.7); }
+  .gacha-single-reveal.reveal-SSR { border: 4px solid #ffd700; box-shadow: 0 0 65px rgba(255, 215, 0, 0.95); background: radial-gradient(circle at 50% 30%, #4d3800 0%, #1a1100 100%); }
+  .gacha-single-reveal.reveal-UR { border: 5px solid #ffffff; box-shadow: 0 0 75px #e040fb, 0 0 110px #ffd700; background: radial-gradient(circle at 50% 30%, #4a148c 0%, #14081f 100%); }
+  .gacha-single-reveal.reveal-LR { border: 6px double #ff1744; box-shadow: 0 0 95px #ff1744, 0 0 140px #ffd700; background: radial-gradient(circle at 50% 30%, #4a0000 0%, #0a0000 100%); }
+  @keyframes popInCard { 0% { transform: scale(0.45); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .tap-next-hint { margin-top: 18px; font-size: 1.08rem; color: #ffe484; font-weight: bold; animation: blinkHint 1.2s infinite; }
+  @keyframes blinkHint { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .battle-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .auto-btn-on { background: linear-gradient(to bottom, #1b5e20, #0d3b12) !important; border-color: #69f0ae !important; color: #69f0ae !important; }
+  .auto-status-banner { background: #1b5e20; color: #b9f6ca; border: 1.5px solid #69f0ae; border-radius: 8px; padding: 8px 14px; margin-bottom: 10px; font-size: 0.9rem; font-weight: bold; display: none; justify-content: space-between; align-items: center; }
+  .auto-status-banner.active { display: flex; }
+  .dq-battle-screen { background: #000; color: #fff; border: 3px solid #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden; }
+  .party-cards-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .dq-member-box { background: #080814; border: 2px solid #fff; border-radius: 8px; padding: 8px 10px; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; }
+  .dq-member-box.active-turn { border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.75); background: #16162b; }
+  .dq-member-box.dead { border-color: #d32f2f; color: #ff6b6b; opacity: 0.65; }
+  .hp-bar-wrap { width: 100%; height: 10px; background: #222; border: 1px solid #fff; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+  .hp-fill-enemy { height: 100%; background: #e74c3c; transition: width 0.2s; }
+  .hp-fill-party { height: 100%; background: #2ecc71; transition: width 0.2s; }
+
+  .enemy-stage-wrap { position: relative; display: inline-block; margin: 8px auto; }
+  .enemy-idle-anim { animation: enemyFloat 2.2s ease-in-out infinite; }
+  @keyframes enemyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  .fx-slash { position: absolute; inset: 0; pointer-events: none; display: none; background: linear-gradient(135deg, transparent 42%, #fff 48%, #ffeb3b 50%, #fff 52%, transparent 58%); }
+  .fx-slash.show { display: block; animation: slashAnim 0.22s ease-out; }
+  @keyframes slashAnim { 0% { opacity: 0; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; } }
+  .dmg-popup { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); font-size: 1.85rem; font-weight: 900; color: #ffeb3b; text-shadow: 2px 2px 0 #000, -1px -1px 0 #d32f2f; pointer-events: none; animation: floatDmg 0.6s ease-out forwards; z-index: 20; white-space: nowrap; }
+  .dmg-popup.weak { color: #ff5252; font-size: 2.15rem; }
+  @keyframes floatDmg { 0% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -38px); } }
+  .shake-anim { animation: shakeBox 0.25s ease-in-out; }
+  @keyframes shakeBox { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-8px, 4px); } 50% { transform: translate(8px, -4px); } 75% { transform: translate(-5px, -2px); } }
+  .flash-red { animation: flashRed 0.25s; }
+  @keyframes flashRed { 0%, 100% { background-color: #000; } 50% { background-color: #4a0808; } }
+
+  .dq-bottom-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
+  .dq-cmd-menu { display: flex; flex-direction: column; gap: 8px; }
+  .dq-cmd-btn { background: #080814; color: #fff; border: 2px solid #fff; text-align: left; padding: 11px 14px; min-height: 46px; font-size: 1.0rem; }
+  .dq-cmd-btn:active:not(:disabled) { background: #1f1f3d; border-color: #ffd700; color: #ffd700; }
+  .dq-log-box { height: 170px; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 0.94rem; line-height: 1.55; }
+  .boss-cutin { position: fixed; inset: 0; background: rgba(110, 0, 0, 0.93); z-index: 300; display: none; flex-direction: column; align-items: center; justify-content: center; color: var(--gold-bright); text-align: center; }
+  .boss-cutin.active { display: flex; }
+  .boss-cutin h1 { font-size: 2.3rem; color: #ff4444; text-shadow: 2px 2px 0 #000; }
+  .equip-select-row { display: flex; gap: 6px; margin-top: 5px; }
+  .equip-select-row select { flex: 1; padding: 6px; min-height: 36px; border-radius: 6px; border: 1px solid var(--border-ornate); background: #fffdf9; color: var(--ink); font-size: 0.82rem; }
+</style>
+</head>
+
+<body>
+<header>
+  <div class="resources">
+    <div class="res-item">💎 聖晶石:<span id="stone-count">3000</span></div>
+    <div class="res-item">📕 魔導書:<span id="book-count">30</span></div>
+    <div class="res-item">🪙 黄金貨:<span id="gold-count">1000</span></div>
+  </div>
+  <div class="save-controls">
+    <button onclick="downloadSave()">📜 記録</button>
+    <button onclick="document.getElementById('file-input').click()">📂 読込</button>
+    <input type="file" id="file-input" accept=".json" style="display:none" onchange="loadSave(event)">
+  </div>
+</header>
+<div class="main-layout">
+  <div class="left-map-pane">
+    <div class="map-header">
+      <span>🗺️ 討伐戦線（到達: 第 <span id="max-stage-display">1</span> 階層）</span>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.84rem; color:#5c3a21;">属性: 🔥＞🌿＞💧＞🔥 / ✨⇔🌑</span>
+        <button class="mini-btn" style="background:#1b5e20; border-color:#69f0ae;" onclick="quickAutoFarm()">🔄 到達階を自動周回</button>
+      </div>
+    </div>
+    <div class="map-scroll-area"><div class="map-canvas" id="map-canvas"><svg class="map-svg" id="map-svg"></svg><div id="map-nodes"></div></div></div>
+  </div>
+
+  <div class="right-menu-pane">
+    <button class="gacha-circle-btn" onclick="openModal('modal-gacha')">ガチャ<small>英霊・武器・防具</small></button>
+    <div class="dq-window fav-showcase" onclick="talkFavoriteChar()" title="タップで会話">
+      <img id="fav-char-img" class="pixel-art" width="68" height="68" style="margin:0; flex-shrink:0;" alt="推し">
+      <div style="font-size:0.8rem; min-width:0; flex:1;">
+        <div id="fav-char-name" style="color:#ffd700; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">👑 お気に入り</div>
+        <div id="fav-char-equip" style="color:#ffd54f; font-size:0.74rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🗡️ 武器: なし</div>
+        <div id="fav-char-armor" style="color:#80d8ff; font-size:0.74rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🛡️ 防具: なし</div>
+        <div id="fav-char-quote" style="color:#e0f7fa; margin-top:2px;">「いつでも出撃できます！」</div>
+      </div>
+      <button class="mini-btn" style="padding:5px 10px; min-height:36px; font-size:0.78rem; flex-shrink:0;" onclick="event.stopPropagation(); openModal('modal-oshi')">変更</button>
+    </div>
+    <div class="dq-window party-summary-win" style="width:100%; font-size:0.84rem;">
+      <div style="color:#ffd700; border-bottom:1px solid #555; padding-bottom:4px; margin-bottom:5px; font-weight:bold;">⚔️ 現在のパーティ (最大3名)</div>
+      <div id="mini-party-names" style="margin-bottom:5px;"></div>
+      <div style="color:#ffd700; font-weight:bold;">総HP: <span id="mini-hp">0</span> ／ 総ATK: <span id="mini-atk">0</span></div>
+    </div>
+    <div class="bottom-menu-grid">
+      <button class="menu-rect-btn" onclick="openModal('modal-train')">育成</button>
+      <button class="menu-rect-btn" onclick="openModal('modal-weapon')">武具</button>
+      <button class="menu-rect-btn" onclick="openModal('modal-party')">編成</button>
+      <button class="menu-rect-btn" onclick="openModal('modal-dex')">図鑑</button>
+      <button class="menu-rect-btn" style="grid-column: span 2;" onclick="openModal('modal-quest')">
+        🏆 実績・任務 <span class="badge-dot" id="quest-badge" style="display:none;">!</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="boss-cutin" id="boss-cutin"><div style="font-size:1.4rem; margin-bottom:10px;">⚠ 強敵出現 ⚠</div><h1 id="boss-cutin-title">第10階層 大ボスが あらわれた！</h1></div>
+<div class="gacha-anim-overlay" id="gacha-anim-overlay" onclick="onTapGachaOverlay()">
+  <div class="gacha-counter-badge" id="gacha-counter-badge">1 / 10 連目</div>
+  <button class="gacha-skip-btn" id="gacha-skip-btn" onclick="skipAllGacha(event)">⏭ スキップ</button>
+  <div id="gacha-stage-container" style="display:flex; flex-direction:column; align-items:center; width:100%;"></div>
+</div>
+<div class="modal-overlay" id="modal-battle">
+  <div class="modal-window" style="max-width:860px;">
+    <div class="modal-header">
+      <h3 id="battle-stage-title">第1階層 討伐戦</h3>
+      <div class="battle-toolbar">
+        <button class="mini-btn" id="btn-auto-toggle" onclick="toggleAutoMode()">🔄 自動周回: OFF</button>
+        <button class="mini-btn" id="btn-speed-toggle" onclick="cycleBattleSpeed()">⏩ 速度: 1倍</button>
+        <button class="mini-btn" onclick="exitBattle()">にげる</button>
+      </div>
+    </div>
+
+    <div class="modal-body" style="background:#111;">
+      <div class="auto-status-banner" id="auto-status-banner">
+        <span>🔄 自動周回稼働中（周回数: <b id="auto-lap-count">1</b>周目 ／ 獲得石: +<b id="auto-earned-stones">0</b>）</span>
+        <button class="mini-btn" style="background:#b71c1c; border-color:#ff8a80; padding:5px 12px; min-height:36px;" onclick="toggleAutoMode()">停止</button>
+      </div>
+      <div class="dq-battle-screen" id="battle-screen-box">
+        <div class="party-cards-row" id="battle-party-cards"></div>
+        <div style="text-align:center; margin:6px 0;">
+          <div id="enemy-name" style="font-size:1.2rem; font-weight:bold; color:#ffdf73;"></div>
+          <div class="enemy-stage-wrap" id="enemy-sprite-wrap">
+            <img id="enemy-sprite-img" class="pixel-art enemy-idle-anim" width="156" height="156" alt="敵">
+            <div class="fx-slash" id="fx-slash"></div>
+          </div>
+          <div style="max-width:340px; margin:0 auto;">
+            <div class="hp-bar-wrap"><div class="hp-fill-enemy" id="enemy-hp-bar" style="width:100%;"></div></div>
+            <div style="font-size:0.92rem;">HP: <span id="enemy-hp-text"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dq-bottom-grid">
+        <div class="dq-window dq-cmd-menu">
+          <div id="cmd-actor-label" style="color:#ffd700; font-weight:bold; border-bottom:1px solid #555; padding-bottom:4px;">コマンド</div>
+          <button class="dq-cmd-btn" id="cmd-atk" onclick="selectCommand('attack')">▶ たたかう</button>
+          <button class="dq-cmd-btn" id="cmd-skill" onclick="selectCommand('skill')">▶ とくぎ (SP2)</button>
+          <button class="dq-cmd-btn" id="cmd-def" onclick="selectCommand('defend')">▶ ぼうぎょ (SP+1)</button>
+        </div>
+        <div class="dq-window dq-log-box" id="battle-log"></div>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:12px;">
+        <button id="btn-retry" style="flex:1; display:none;" onclick="startStageBattle(selectedStage)">▶ もういちど いどむ</button>
+        <button id="btn-next" style="flex:1; display:none;" onclick="onClickStage(selectedStage + 1)">▶ つぎの かいそうへ すすむ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-gacha">
+  <div class="modal-window">
+    <div class="modal-header"><h3>🔮 王立召喚祭壇（英霊・武器50種・防具50種・全512px対応）</h3><button onclick="closeModal('modal-gacha')">とじる</button></div>
+    <div class="modal-body">
+      <div class="dq-window" style="text-align:center; margin-bottom:16px;">
+        <p style="color:#ff5252; font-weight:bold; margin-bottom:6px;">【英霊召喚】★LR 1.0% ／ UR 1.5% ／ SSR 4.5% ／ SR 20% ／ R 73%</p>
+        <div style="display:flex; justify-content:center; gap:12px; margin:8px 0 12px; flex-wrap:wrap;">
+          <button onclick="pullGacha(1)">▶ 英霊1回 (💎300)</button>
+          <button onclick="pullGacha(10)" style="background:#7b1fa2;">▶ 英霊10連 (💎3000)</button>
+        </div>
+        <hr style="border-color:#555; margin:10px 0;">
+        <p style="color:#ffd54f; font-weight:bold; margin-bottom:6px;">【武器鍛冶召喚 (全50種)】UR 3% ／ SSR 9% ／ SR 28% ／ R 60%</p>
+        <div style="display:flex; justify-content:center; gap:12px; margin:8px 0 12px; flex-wrap:wrap;">
+          <button onclick="pullWeaponGacha(1)">▶ 武器1回 (🪙200)</button>
+          <button onclick="pullWeaponGacha(5)" style="background:#00695c;">▶ 武器5連 (🪙1000)</button>
+        </div>
+        <hr style="border-color:#555; margin:10px 0;">
+        <p style="color:#80d8ff; font-weight:bold; margin-bottom:6px;">【防具鍛冶召喚 (全50種)】UR 3% ／ SSR 9% ／ SR 28% ／ R 60%</p>
+        <div style="display:flex; justify-content:center; gap:12px; margin-top:8px; flex-wrap:wrap;">
+          <button onclick="pullArmorGacha(1)">▶ 防具1回 (🪙200)</button>
+          <button onclick="pullArmorGacha(5)" style="background:#1565c0;">▶ 防具5連 (🪙1000)</button>
+        </div>
+      </div>
+      <div class="card-grid" id="gacha-results"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-train">
+  <div class="modal-window"><div class="modal-header"><h3>📕 魔導書による英霊強化・武具装備（魔導書: <span id="modal-book-count">0</span>冊）</h3><button onclick="closeModal('modal-train')">とじる</button></div><div class="modal-body"><div class="card-grid" id="train-grid"></div></div></div>
+</div>
+<div class="modal-overlay" id="modal-weapon">
+  <div class="modal-window">
+    <div class="modal-header"><h3>🗡️🛡️ 武具庫・装備変更（黄金貨: <span id="modal-gold-count">0</span>）</h3><button onclick="closeModal('modal-weapon')">とじる</button></div>
+    <div class="modal-body">
+      <div class="filter-bar">
+        <button class="mini-btn" id="tab-btn-weapon" onclick="switchEquipTab('weapon')">🗡️ 所持武器一覧</button>
+        <button class="mini-btn" id="tab-btn-armor" onclick="switchEquipTab('armor')">🛡️ 所持防具一覧</button>
+        <button class="mini-btn" id="tab-btn-chars" onclick="switchEquipTab('chars')">👑 英霊別装備状態</button>
+      </div>
+      <div id="equip-tab-weapon"><h4 style="margin-bottom:10px; color:#3e2723;">▼ 所持武器（鍛冶強化＆任意装備・解除）</h4><div class="card-grid" id="weapon-grid"></div></div>
+      <div id="equip-tab-armor" style="display:none;"><h4 style="margin-bottom:10px; color:#3e2723;">▼ 所持防具（鍛冶強化＆任意装備・解除）</h4><div class="card-grid" id="armor-grid"></div></div>
+      <div id="equip-tab-chars" style="display:none;"><h4 style="margin-bottom:10px; color:#3e2723;">▼ 所持英霊の現在の武器・防具</h4><div class="card-grid" id="char-equip-overview"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-dex">
+  <div class="modal-window">
+    <div class="modal-header"><h3>📖 王国英霊図鑑（発見数: <span id="dex-count">0</span> / 54）</h3><button onclick="closeModal('modal-dex')">とじる</button></div>
+    <div class="modal-body">
+      <div class="filter-bar">
+        <button class="mini-btn" onclick="setDexFilter('ALL')">すべて</button>
+        <button class="mini-btn" onclick="setDexFilter('LR')">LR (512px)</button>
+        <button class="mini-btn" onclick="setDexFilter('UR')">UR (512px)</button>
+        <button class="mini-btn" onclick="setDexFilter('SSR')">SSR (512px)</button>
+        <button class="mini-btn" onclick="setDexFilter('SR')">SR (512px)</button>
+        <button class="mini-btn" onclick="setDexFilter('R')">R (512px)</button>
+      </div>
+      <div class="card-grid" id="dex-grid"></div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-party">
+  <div class="modal-window"><div class="modal-header"><h3>⚔️ 出撃部隊の編成（最大3名・任意装備可）</h3><button onclick="closeModal('modal-party')">とじる</button></div><div class="modal-body"><div class="card-grid" id="party-grid"></div></div></div>
+</div>
+<div class="modal-overlay" id="modal-oshi">
+  <div class="modal-window"><div class="modal-header"><h3>👑 推しキャラ設定（所持英霊から選択）</h3><button onclick="closeModal('modal-oshi')">とじる</button></div><div class="modal-body"><div class="card-grid" id="oshi-grid"></div></div></div>
+</div>
+<div class="modal-overlay" id="modal-quest">
+  <div class="modal-window"><div class="modal-header"><h3>🏆 王国実績・討伐任務</h3><button onclick="closeModal('modal-quest')">とじる</button></div><div class="modal-body"><div id="quest-list" style="display:flex; flex-direction:column; gap:12px;"></div></div></div>
+</div>
+
+<script>
+const BASE_MAX_LEVEL = 100;
+const DUPE_LEVEL_BONUS = 20;
+const ELEMENTS = Array.of("火", "水", "風", "光", "闇");
+const CHARACTERS = new Array();
+const rNames = Array.of("見習い従者","王都の衛兵","森の狩人","修道院の侍者","旅の薬師","槍兵隊員","弓兵隊員","盾持ちの歩兵","鍛冶屋の弟子","城壁の監視兵","村の自警団","駆け出し魔術師","聖歌隊の少女","傭兵崩れ","斥候の少年","荷馬車の護衛","辺境の農夫","古書店の店主","吟遊詩人","木こりの青年","鉱山の採掘夫","港の船乗り","薬草採り","見習い錬金術師","城下町の踊り子","羊飼いの少年","石工の職人","伝令兵","猟犬使い","夜警の番人");
+const srNames = Array.of("白銀の近衛騎士","紅蓮の宮廷魔導師","蒼氷の剣士","影渡りの暗殺者","大聖堂の司祭","重装鉄壁の将軍","雷槍の竜騎士","精霊使いの巫女","黒衣の弩弓手","妖狐の幻術師","自動人形の少女","紅月の吸血貴族","星詠みの占星術師","獣王の戦士","聖杯の守護者");
+const ssrList = Array.of(
+  { name: "【聖王】獅子心王リチャード", ssrType: 1, elem: "光", baseHp: 780, baseAtk: 185, skill: "聖剣エクスカリバー" },
+  { name: "【熾天使】暁光のセラフィム", ssrType: 2, elem: "光", baseHp: 740, baseAtk: 170, skill: "聖なる癒やしの光(全体回復)" },
+  { name: "【覇王】黒竜帝ジークフリート", ssrType: 3, elem: "闇", baseHp: 820, baseAtk: 205, skill: "黒竜滅殺斬" },
+  { name: "【魔女】星海の賢者モルガナ", ssrType: 4, elem: "火", baseHp: 690, baseAtk: 215, skill: "メテオストライク" },
+  { name: "【神姫】太陽の聖女ジャンヌ", ssrType: 5, elem: "風", baseHp: 850, baseAtk: 165, skill: "天啓の聖旗(全体回復)" }
+);
+
+const urList = Array.of(
+  { name: "【超越】漆黒の賢者・松", elem: "闇", baseHp: 1850, baseAtk: 460, urType: 1, skill: "松の究極真理砲" },
+  { name: "【蒼天】ネズミ耳の守護騎士", elem: "水", baseHp: 2000, baseAtk: 430, urType: 2, skill: "蒼きピースの奇跡(全体大回復)" },
+  { name: "【深淵】黒衣の幻影術師", elem: "闇", baseHp: 1750, baseAtk: 510, urType: 3, skill: "シャドウ・アナイアレイト" }
+);
+const lrList = Array.of(
+  { name: "【審判】天秤の裁定者", elem: "闇", baseHp: 3600, baseAtk: 980, lrType: 1, skill: "絶対天秤・やり直しだ" }
+);
+let cid = 1;
+rNames.forEach((name, idx) => CHARACTERS.push({ id: cid++, name, rarity: "R", elem: ELEMENTS.at(idx % 3), res: 512, baseHp: 130, baseAtk: 28, skill: "渾身の一撃" }));
+srNames.forEach((name, idx) => CHARACTERS.push({ id: cid++, name, rarity: "SR", elem: ELEMENTS.at(idx % 5), res: 512, baseHp: 300, baseAtk: 70, skill: "秘剣・烈風斬" }));
+ssrList.forEach(s => CHARACTERS.push({ id: cid++, name: s.name, rarity: "SSR", elem: s.elem, res: 512, baseHp: s.baseHp, baseAtk: s.baseAtk, ssrType: s.ssrType, skill: s.skill }));
+urList.forEach(u => CHARACTERS.push({ id: cid++, name: u.name, rarity: "UR", elem: u.elem, res: 512, baseHp: u.baseHp, baseAtk: u.baseAtk, urType: u.urType, skill: u.skill }));
+lrList.forEach(l => CHARACTERS.push({ id: cid++, name: l.name, rarity: "LR", elem: l.elem, res: 512, baseHp: l.baseHp, baseAtk: l.baseAtk, lrType: l.lrType, skill: l.skill }));
+
+const WEAPONS = new Array();
+const wRNames = Array.of("錆びた短剣","木のこんぼう","鉄のロングソード","見習いの樫の杖","狩人のショートボウ","銅のスピア","石の戦斧","兵士のブロードソード","革のムチ","青銅のメイス","修道士の錫杖","鉄のダガー","木製のクロスボウ","軽量のレイピア","鉄のハンドアックス","旅人のスタッフ","鋼のサーベル","古びたハルバード","銀メッキの短槍","戦士のグレートソード","魔導士のガラス杖","森のコンポジットボウ","鉄鋲のクラブ","衛兵のパイク","鍛冶屋のハンマー");
+const wSRNames = Array.of("白銀の騎士槍","紅蓮の魔導書・改","蒼氷の細剣","疾風のツインダガー","雷鳴の戦槌","聖銀のロングボウ","黒鉄のバトルアックス","深緑の精霊杖","炎獄のフランベルジュ","月光のカタナ","大聖堂のメイス","竜牙のスピア","暗殺者の毒刃","星詠みのアストロラーベ","重装騎士のツヴァイハンダー");
+const wSSRNames = Array.of("聖剣デュランダル","魔剣グラム","神弓アルテミス","賢者の大魔導書","炎帝のフレイムタン","氷皇のフロストバイト","雷帝のミョルニル");
+const wURNames = Array.of("神槍ロンギヌス","天叢雲剣","創世のアルマゲドン");
+let wid = 101;
+wRNames.forEach((n, i) => WEAPONS.push({ id: wid++, name: n, rarity: "R", res: 512, bonusAtk: 22 + i * 2, bonusHp: 45 + i * 4, shape: i % 5 }));
+wSRNames.forEach((n, i) => WEAPONS.push({ id: wid++, name: n, rarity: "SR", res: 512, bonusAtk: 85 + i * 6, bonusHp: 140 + i * 10, shape: i % 5 }));
+wSSRNames.forEach((n, i) => WEAPONS.push({ id: wid++, name: n, rarity: "SSR", res: 512, bonusAtk: 230 + i * 18, bonusHp: 420 + i * 25, shape: i % 5 }));
+wURNames.forEach((n, i) => WEAPONS.push({ id: wid++, name: n, rarity: "UR", res: 512, bonusAtk: 550 + i * 60, bonusHp: 1050 + i * 120, shape: i % 5 }));
+
+const ARMORS = new Array();
+const aRNames = Array.of("布の服","旅人のマント","革の胸当て","木のラウンドシールド","見習いのローブ","鎖帷子","鉄のヘルメット","兵士のスケイルメイル","狩人の革ベスト","青銅のバックラー","修道士の法衣","毛皮のコート","鉄のガントレット","革のブーツ","衛兵のチェインメイル","硬質レザーアーマー","薬師のエプロン","銅のタワーシールド","旅人のフード","鉄のプレートベスト","森の迷彩マント","見習い魔術師の帽子","鉄のグリーヴ","騎士のサーコート","重装歩兵の盾");
+const aSRNames = Array.of("白銀のプレートアーマー","紅蓮の魔導ローブ","蒼氷のミスリルメイル","影渡りの黒装束","大聖堂の司祭衣","重装将軍の大盾","竜鱗のブレストプレート","精霊の羽衣","黒鉄のフルプレート","月光のサークレット","炎耐性のサラマンダーコート","雷鳴のバトルシールド","吸血貴族の夜会服","占星術師の星衣","聖杯騎士のエンブレム鎧");
+const aSSRNames = Array.of("聖王の黄金鎧","熾天使の純白翼衣","黒竜帝の漆黒甲冑","星海の賢者ローブ","太陽の聖女ドレス","神盾アイギス","不死鳥のフェニックスメイル");
+const aURNames = Array.of("神衣アヴァロン","創世のオリハルコン鎧","天秤の絶対結界衣");
+let aid = 201;
+aRNames.forEach((n, i) => ARMORS.push({ id: aid++, name: n, rarity: "R", res: 512, bonusAtk: 8 + i, bonusHp: 90 + i * 8, shape: i % 5 }));
+aSRNames.forEach((n, i) => ARMORS.push({ id: aid++, name: n, rarity: "SR", res: 512, bonusAtk: 30 + i * 3, bonusHp: 320 + i * 22, shape: i % 5 }));
+aSSRNames.forEach((n, i) => ARMORS.push({ id: aid++, name: n, rarity: "SSR", res: 512, bonusAtk: 90 + i * 10, bonusHp: 950 + i * 65, shape: i % 5 }));
+aURNames.forEach((n, i) => ARMORS.push({ id: aid++, name: n, rarity: "UR", res: 512, bonusAtk: 240 + i * 35, bonusHp: 2400 + i * 280, shape: i % 5 }));
+
+const QUESTS = Array.of(
+  { id: "q_win_5", title: "魔獣討伐を5回達成する", key: "wins", target: 5, rewardType: "stones", rewardAmt: 600, label: "💎 聖晶石 x600" },
+  { id: "q_win_25", title: "魔獣討伐を25回達成する", key: "wins", target: 25, rewardType: "stones", rewardAmt: 1500, label: "💎 聖晶石 x1500" },
+  { id: "q_stage_10", title: "第10階層の大ボスを撃破する", key: "maxStage", target: 11, rewardType: "stones", rewardAmt: 3000, label: "💎 聖晶石 x3000 (10連分!)" },
+  { id: "q_gacha_10", title: "英霊ガチャを10回引く", key: "pulls", target: 10, rewardType: "books", rewardAmt: 25, label: "📕 魔導書 x25" },
+  { id: "q_gold_3000", title: "黄金貨を累計3000枚獲得する", key: "totalGold", target: 3000, rewardType: "stones", rewardAmt: 900, label: "💎 聖晶石 x900" }
+);
+const spriteCache = {};
+function getCharSprite(char) {
+  if (spriteCache[char.id]) return spriteCache[char.id];
+  const size = 512, c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d"), p = size / 64;
+  const dot = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x * p, y * p, w * p, h * p); };
+  const elemCol = { "火": "#ff5252", "水": "#40c4ff", "風": "#69f0ae", "光": "#ffd740", "闇": "#e040fb" }[char.elem] || "#ffffff";
+
+  if (char.rarity === "LR") {
+    // 参考画像モチーフ：荒々しい墨絵調のグレー背景＋巨大な黒天秤（左にバイク・右におくさん）＋下のメガネの人物と「やり直しだ」
+    dot(0, 0, 64, 64, "#bdbdbd");
+    dot(0, 0, 64, 14, "#757575"); dot(0, 48, 64, 16, "#8d8d8d");
+    for (let x = 2; x < 62; x += 6) { dot(x, 4, 3, 22, "#9e9e9e"); dot(x + 1, 38, 3, 24, "#616161"); }
+    // 中央の巨大な黒い菱形・天秤の支柱と顔の丸窓
+    dot(10, 14, 44, 6, "#111111"); dot(16, 20, 32, 8, "#111111"); dot(22, 28, 20, 8, "#111111"); dot(28, 36, 8, 8, "#111111");
+    dot(25, 11, 14, 13, "#ffe0c8"); dot(26, 10, 12, 4, "#212121");
+    dot(27, 15, 3, 3, "#ffffff"); dot(34, 15, 3, 3, "#ffffff"); dot(28, 16, 2, 2, "#000000"); dot(35, 16, 2, 2, "#000000");
+    dot(30, 20, 4, 2, "#d84315");
+    // 左の皿（バイク）
+    dot(9, 18, 2, 10, "#111111"); dot(5, 28, 10, 2, "#111111"); dot(4, 30, 12, 4, "#ffffff");
+    dot(6, 30, 8, 3, "#111111");
+    // 右の皿（おくさん）
+    dot(53, 18, 2, 10, "#111111"); dot(49, 28, 10, 2, "#111111"); dot(48, 30, 12, 4, "#ffffff");
+    dot(50, 30, 8, 3, "#d50000");
+    // 下部の眼鏡・グレーシャツの人物
+    dot(28, 43, 8, 8, "#f5cba7"); dot(28, 42, 8, 3, "#212121");
+    dot(28, 45, 3, 2, "#111111"); dot(33, 45, 3, 2, "#111111");
+    dot(24, 51, 16, 13, "#90a4ae"); dot(22, 53, 3, 11, "#f5cba7"); dot(39, 53, 3, 11, "#f5cba7");
+    // 右下の吹き出し「やり直しだ」風アイコン
+    dot(42, 37, 8, 18, "#ffffff"); dot(42, 37, 8, 1, "#111111"); dot(42, 54, 8, 1, "#111111");
+    dot(42, 37, 1, 18, "#111111"); dot(49, 37, 1, 18, "#111111");
+    dot(45, 40, 2, 12, "#111111");
+  } else if (char.rarity === "UR") {
+
+    if (char.urType === 1) {
+      dot(0, 0, 64, 64, "#000000"); dot(0, 58, 64, 3, "#ffffff");
+      dot(6, 6, 2, 2, "#ffd700"); dot(54, 10, 2, 2, "#e040fb"); dot(10, 48, 2, 2, "#00e5ff"); dot(52, 46, 2, 2, "#ffd700");
+      dot(22, 10, 16, 2, "#ffffff"); dot(19, 12, 3, 2, "#ffffff"); dot(38, 12, 3, 2, "#ffffff");
+      dot(17, 14, 2, 18, "#ffffff"); dot(41, 14, 2, 12, "#ffffff");
+      dot(43, 26, 3, 6, "#ffffff"); dot(46, 32, 3, 8, "#ffffff");
+      dot(19, 32, 2, 6, "#ffffff"); dot(21, 38, 3, 4, "#ffffff");
+      dot(24, 42, 4, 3, "#ffffff"); dot(28, 45, 16, 2, "#ffffff");
+      dot(44, 43, 3, 2, "#ffffff"); dot(47, 40, 2, 3, "#ffffff");
+      dot(19, 18, 2, 5, "#ffffff"); dot(21, 22, 6, 2, "#ffffff"); dot(27, 18, 2, 5, "#ffffff");
+      dot(29, 20, 4, 2, "#ffffff");
+      dot(33, 18, 2, 5, "#ffffff"); dot(35, 22, 6, 2, "#ffffff"); dot(41, 18, 2, 5, "#ffffff");
+      dot(28, 29, 2, 9, "#ffffff"); dot(26, 31, 6, 2, "#ffffff");
+      dot(26, 33, 2, 3, "#ffffff"); dot(30, 33, 2, 2, "#ffffff");
+      dot(34, 30, 2, 4, "#ffffff"); dot(37, 30, 2, 4, "#ffffff");
+      dot(35, 34, 2, 3, "#ffffff"); dot(33, 36, 6, 2, "#ffffff"); dot(38, 35, 2, 3, "#ffffff");
+    } else if (char.urType === 2) {
+      dot(0, 0, 64, 20, "#a5d6a7"); dot(0, 20, 64, 44, "#7cb342");
+      dot(8, 6, 12, 8, "#eceff1"); dot(24, 5, 14, 9, "#cfd8dc"); dot(42, 6, 14, 8, "#b0bec5");
+      dot(16, 8, 10, 10, "#f48fb1"); dot(18, 10, 6, 6, "#fce4ec");
+      dot(38, 8, 10, 10, "#f48fb1"); dot(40, 10, 6, 6, "#fce4ec");
+      dot(21, 13, 22, 10, "#3e2723"); dot(20, 17, 3, 7, "#3e2723"); dot(41, 17, 3, 7, "#3e2723");
+      dot(22, 21, 20, 14, "#ffe0c8");
+      dot(22, 23, 8, 6, "#212121"); dot(23, 24, 6, 4, "#ffe0c8");
+      dot(34, 23, 8, 6, "#212121"); dot(35, 24, 6, 4, "#ffe0c8");
+      dot(30, 25, 4, 2, "#212121"); dot(29, 28, 6, 3, "#f8bbd0"); dot(28, 32, 8, 2, "#e57373");
+      dot(14, 36, 36, 28, "#1976d2"); dot(25, 35, 14, 5, "#1565c0");
+      dot(27, 36, 2, 16, "#283593"); dot(35, 36, 2, 16, "#283593");
+      dot(32, 52, 8, 10, "#eceff1"); dot(23, 52, 6, 12, "#455a64");
+      dot(46, 38, 8, 12, "#ffe0c8"); dot(46, 28, 3, 10, "#ffe0c8"); dot(51, 28, 3, 10, "#ffe0c8");
+    } else {
+      dot(0, 0, 64, 64, "#1b331b"); dot(10, 0, 18, 16, "#558b2f"); dot(32, 0, 26, 22, "#33691e");
+      dot(18, 12, 28, 24, "#1c1817"); dot(24, 16, 14, 4, "#4e4440");
+      dot(21, 34, 22, 14, "#f5cba7");
+      dot(20, 35, 9, 6, "#111111"); dot(21, 36, 7, 4, "#f5cba7");
+      dot(32, 36, 9, 6, "#111111"); dot(33, 37, 7, 4, "#f5cba7");
+      dot(29, 37, 3, 2, "#111111"); dot(27, 44, 8, 2, "#c07a68");
+      dot(12, 42, 40, 22, "#141418"); dot(36, 44, 10, 8, "#ffffff");
+    }
+  } else if (char.rarity === "SSR") {
+
+    dot(0, 0, 64, 64, "#1a0929"); dot(2, 2, 60, 60, "#2b1042");
+    dot(3, 3, 58, 2, "#ffd700"); dot(3, 59, 58, 2, "#ffd700");
+    dot(3, 3, 2, 58, "#ffd700"); dot(59, 3, 2, 58, "#ffd700");
+    dot(12, 26, 40, 30, char.ssrType === 3 ? "#141414" : "#880e4f");
+    dot(18, 4, 28, 3, elemCol);
+    dot(20, 11, 24, 19, "#ffe0c8"); dot(21, 28, 22, 2, "#f0c2a2");
+    dot(18, 8, 28, 8, char.ssrType === 4 ? "#6a1b9a" : (char.ssrType === 3 ? "#263238" : "#fbc02d"));
+    dot(17, 13, 3, 13, char.ssrType === 4 ? "#4a148c" : "#f9a825");
+    dot(44, 13, 3, 13, char.ssrType === 4 ? "#4a148c" : "#f9a825");
+    dot(23, 6, 18, 3, "#ffd700"); dot(31, 4, 2, 4, elemCol);
+    dot(23, 18, 5, 5, "#ffffff"); dot(36, 18, 5, 5, "#ffffff");
+    dot(24, 19, 3, 4, "#1a237e"); dot(37, 19, 3, 4, "#1a237e");
+    dot(17, 30, 30, 22, char.ssrType === 3 ? "#212121" : "#ffd700");
+    dot(21, 33, 22, 16, char.ssrType === 4 ? "#4a148c" : "#ffffff");
+    dot(29, 35, 6, 8, elemCol);
+    dot(19, 52, 9, 10, "#37474f"); dot(36, 52, 9, 10, "#37474f");
+    dot(52, 6, 4, 48, "#80d8ff"); dot(53, 8, 2, 44, "#ffffff");
+    dot(47, 22, 14, 3, "#ffd700");
+  } else if (char.rarity === "SR") {
+    const hue = (char.id * 53) % 360;
+    dot(0, 0, 64, 64, "#151124");
+    dot(2, 2, 60, 2, "#29b6f6"); dot(2, 60, 60, 2, "#29b6f6");
+    dot(14, 28, 36, 26, `hsl(${hue}, 55%, 28%)`);
+    dot(20, 12, 24, 18, "#ffe0c8"); dot(18, 8, 28, 8, `hsl(${(hue + 180) % 360}, 45%, 24%)`);
+    dot(18, 14, 3, 10, `hsl(${(hue + 180) % 360}, 45%, 24%)`);
+    dot(43, 14, 3, 10, `hsl(${(hue + 180) % 360}, 45%, 24%)`);
+    dot(23, 18, 4, 5, "#ffffff"); dot(37, 18, 4, 5, "#ffffff");
+    dot(24, 19, 3, 4, "#111111"); dot(38, 19, 3, 4, "#111111");
+    dot(18, 30, 28, 22, `hsl(${hue}, 72%, 46%)`);
+    dot(22, 33, 20, 15, `hsl(${(hue + 40) % 360}, 80%, 65%)`);
+    dot(30, 36, 4, 5, elemCol);
+    dot(20, 52, 8, 10, "#263238"); dot(36, 52, 8, 10, "#263238");
+    dot(51, 12, 4, 42, "#eceff1"); dot(48, 24, 10, 3, "#ffd54f");
+  } else {
+    const hue = (char.id * 53) % 360;
+    dot(0, 0, 64, 64, "#181512");
+    dot(4, 56, 56, 4, "#2c241d");
+    dot(20, 12, 24, 18, "#ffe0c8"); dot(21, 28, 22, 2, "#eac0a2");
+    dot(18, 8, 28, 8, "#4e342e"); dot(18, 14, 2, 7, "#4e342e"); dot(44, 14, 2, 7, "#4e342e");
+    dot(22, 18, 4, 5, "#ffffff"); dot(38, 18, 4, 5, "#ffffff");
+    dot(23, 19, 3, 4, "#1a1a1a"); dot(39, 19, 3, 4, "#1a1a1a");
+    dot(18, 30, 28, 22, `hsl(${hue}, 45%, 44%)`);
+    dot(24, 32, 16, 16, `hsl(${hue}, 35%, 56%)`);
+    dot(18, 42, 28, 3, "#3e2723"); dot(30, 42, 4, 3, elemCol);
+    dot(20, 52, 8, 10, "#263238"); dot(36, 52, 8, 10, "#263238");
+    dot(52, 15, 4, 38, "#cfd8dc"); dot(49, 25, 10, 2, "#8d6e63");
+  }
+  spriteCache[char.id] = c.toDataURL();
+  return spriteCache[char.id];
+}
+
+const weaponSpriteCache = {};
+function getWeaponSprite(w) {
+  if (weaponSpriteCache[w.id]) return weaponSpriteCache[w.id];
+  const size = 512, c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d"), p = size / 64;
+  const dot = (x, y, w2, h2, col) => { ctx.fillStyle = col; ctx.fillRect(x * p, y * p, w2 * p, h2 * p); };
+  const bgMap = { R: "#1c1917", SR: "#0d2538", SSR: "#331e00", UR: "#260838" };
+  const frameMap = { R: "#90a4ae", SR: "#29b6f6", SSR: "#ffd700", UR: "#ff4081" };
+  const hue = (w.id * 67) % 360;
+  const bladeCol = w.rarity === "UR" ? "#ff1744" : (w.rarity === "SSR" ? "#ffd700" : `hsl(${hue}, 65%, 65%)`);
+  dot(0, 0, 64, 64, bgMap[w.rarity] || "#1c1917");
+  dot(2, 2, 60, 2, frameMap[w.rarity]); dot(2, 60, 60, 2, frameMap[w.rarity]);
+  dot(2, 2, 2, 60, frameMap[w.rarity]); dot(60, 2, 2, 60, frameMap[w.rarity]);
+  if (w.shape === 0) {
+    for (let i = 0; i < 28; i++) dot(16 + i, 44 - i, 5, 5, bladeCol);
+    for (let i = 0; i < 26; i++) dot(17 + i, 43 - i, 2, 2, "#ffffff");
+    dot(14, 38, 14, 4, "#ffd54f"); dot(10, 48, 7, 7, "#5d4037");
+  } else if (w.shape === 1) {
+    for (let i = 0; i < 34; i++) dot(14 + i, 48 - i, 4, 4, "#6d4c41");
+    dot(44, 10, 10, 10, bladeCol); dot(46, 12, 6, 6, "#ffffff");
+  } else if (w.shape === 2) {
+    for (let i = 0; i < 32; i++) dot(12 + i, 50 - i, 3, 3, "#8d6e63");
+    dot(42, 10, 12, 12, bladeCol); dot(45, 8, 10, 10, "#ffffff");
+  } else if (w.shape === 3) {
+    dot(16, 14, 32, 36, bladeCol); dot(22, 14, 24, 36, "#fff8e1"); dot(16, 14, 5, 36, "#ffd700");
+    dot(28, 26, 10, 10, frameMap[w.rarity]);
+  } else {
+    for (let i = 0; i < 28; i++) dot(14 + i, 46 - i, 4, 4, "#5d4037");
+    dot(34, 12, 16, 16, bladeCol); dot(38, 16, 10, 10, "#ffffff");
+  }
+  weaponSpriteCache[w.id] = c.toDataURL();
+  return weaponSpriteCache[w.id];
+}
+
+const armorSpriteCache = {};
+function getArmorSprite(a) {
+  if (armorSpriteCache[a.id]) return armorSpriteCache[a.id];
+  const size = 512, c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d"), p = size / 64;
+  const dot = (x, y, w2, h2, col) => { ctx.fillStyle = col; ctx.fillRect(x * p, y * p, w2 * p, h2 * p); };
+  const bgMap = { R: "#171c24", SR: "#08293b", SSR: "#332800", UR: "#1d0836" };
+  const frameMap = { R: "#90a4ae", SR: "#29b6f6", SSR: "#ffd700", UR: "#00e5ff" };
+  const hue = (a.id * 73) % 360;
+  const mainCol = a.rarity === "UR" ? "#00e5ff" : (a.rarity === "SSR" ? "#ffd700" : `hsl(${hue}, 60%, 55%)`);
+  dot(0, 0, 64, 64, bgMap[a.rarity] || "#171c24");
+  dot(2, 2, 60, 2, frameMap[a.rarity]); dot(2, 60, 60, 2, frameMap[a.rarity]);
+  dot(2, 2, 2, 60, frameMap[a.rarity]); dot(60, 2, 2, 60, frameMap[a.rarity]);
+  if (a.shape === 0 || a.shape === 2) {
+    dot(18, 16, 28, 34, mainCol); dot(24, 14, 16, 6, bgMap[a.rarity]);
+    dot(12, 18, 8, 14, frameMap[a.rarity]); dot(44, 18, 8, 14, frameMap[a.rarity]);
+    dot(28, 24, 8, 12, "#ffffff");
+  } else if (a.shape === 1) {
+    dot(16, 12, 32, 32, mainCol); dot(20, 44, 24, 8, mainCol); dot(26, 52, 12, 4, mainCol);
+    dot(20, 16, 24, 24, "#ffffff"); dot(29, 20, 6, 16, frameMap[a.rarity]);
+  } else if (a.shape === 3) {
+    dot(18, 16, 28, 24, mainCol); dot(22, 28, 20, 8, "#111111"); dot(30, 10, 4, 8, "#ffd700");
+  } else {
+    dot(16, 16, 32, 36, mainCol); dot(22, 14, 20, 8, "#ffd700"); dot(26, 24, 12, 16, "#ffffff");
+  }
+  armorSpriteCache[a.id] = c.toDataURL();
+  return armorSpriteCache[a.id];
+}
+
+const NORMAL_ENEMY_TYPES = Array.of(
+  { name: "キングスライム", type: "slime" },
+  { name: "骸骨の剣士", type: "skeleton" },
+  { name: "古代の石巨人", type: "golem" },
+  { name: "暴風の飛竜", type: "wyvern" },
+  { name: "呪われし古樹", type: "treant" },
+  { name: "双頭の魔獣キメラ", type: "chimera" },
+  { name: "黄泉の死神", type: "reaper" },
+  { name: "紅蓮の悪魔騎士", type: "demon" }
+);
+const BOSS_ENEMY_TYPES = Array.of(
+  { name: "【大ボス】深淵の魔王", type: "boss_demon" },
+  { name: "【大ボス】災厄の古竜バハムート", type: "boss_dragon" },
+  { name: "【大ボス】虚無の堕天使ルシフェル", type: "boss_angel" },
+  { name: "【大ボス】混沌の邪神ウロボロス", type: "boss_hydra" }
+);
+function getEnemyMeta(stageNum, isBoss) {
+  if (isBoss) return BOSS_ENEMY_TYPES.at((Math.floor(stageNum / 10) - 1) % BOSS_ENEMY_TYPES.length);
+  return NORMAL_ENEMY_TYPES.at((stageNum - 1) % NORMAL_ENEMY_TYPES.length);
+}
+const enemySpriteCache = {};
+function getEnemySprite(stageNum, isBoss) {
+  const meta = getEnemyMeta(stageNum, isBoss);
+  const key = `${meta.type}_${stageNum % 5}`;
+  if (enemySpriteCache[key]) return enemySpriteCache[key];
+  const size = 512, c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d"), p = size / 64;
+  const dot = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x * p, y * p, w * p, h * p); };
+  const hue = (stageNum * 47) % 360;
+  dot(0, 0, 64, 64, isBoss ? "#140404" : "#070b14");
+  dot(0, 52, 64, 12, isBoss ? "#2b0909" : "#121b2b");
+
+  if (meta.type === "slime") {
+    dot(26, 8, 12, 5, "#ffd700"); dot(28, 6, 3, 2, "#ff1744"); dot(33, 6, 3, 2, "#00e5ff");
+    dot(22, 13, 20, 8, `hsl(${hue}, 75%, 45%)`); dot(14, 21, 36, 12, `hsl(${hue}, 80%, 52%)`); dot(10, 33, 44, 18, `hsl(${hue}, 85%, 58%)`);
+    dot(16, 24, 6, 4, "#ffffff"); dot(20, 32, 6, 8, "#ffffff"); dot(38, 32, 6, 8, "#ffffff");
+    dot(22, 34, 3, 4, "#000000"); dot(40, 34, 3, 4, "#000000"); dot(26, 43, 12, 3, "#b71c1c");
+  } else if (meta.type === "skeleton") {
+    dot(22, 8, 20, 16, "#eceff1"); dot(24, 24, 16, 6, "#cfd8dc");
+    dot(25, 14, 5, 5, "#111111"); dot(34, 14, 5, 5, "#111111"); dot(26, 15, 3, 3, "#ff1744"); dot(35, 15, 3, 3, "#ff1744");
+    dot(20, 30, 24, 18, "#455a64"); dot(24, 32, 16, 3, "#eceff1"); dot(24, 38, 16, 3, "#eceff1");
+    dot(10, 26, 8, 22, "#90a4ae"); dot(48, 10, 4, 40, "#e0e0e0"); dot(44, 24, 12, 3, "#ffd54f");
+    dot(22, 48, 6, 12, "#cfd8dc"); dot(36, 48, 6, 12, "#cfd8dc");
+  } else if (meta.type === "golem") {
+    dot(16, 10, 32, 14, "#78909c"); dot(22, 15, 20, 4, "#ff6d00");
+    dot(10, 24, 44, 24, "#546e7a"); dot(14, 28, 36, 16, "#607d8b"); dot(26, 32, 12, 8, "#00e5ff");
+    dot(4, 26, 8, 26, "#455a64"); dot(52, 26, 8, 26, "#455a64"); dot(16, 48, 12, 12, "#37474f"); dot(36, 48, 12, 12, "#37474f");
+  } else if (meta.type === "wyvern") {
+    dot(4, 14, 18, 22, `hsl(${hue}, 65%, 38%)`); dot(42, 14, 18, 22, `hsl(${hue}, 65%, 38%)`);
+    dot(24, 10, 16, 14, `hsl(${hue}, 70%, 48%)`); dot(22, 6, 4, 6, "#ffd54f"); dot(38, 6, 4, 6, "#ffd54f");
+    dot(26, 15, 4, 3, "#ffeb3b"); dot(34, 15, 4, 3, "#ffeb3b");
+    dot(20, 24, 24, 24, `hsl(${hue}, 72%, 44%)`); dot(25, 28, 14, 16, "#ffe082"); dot(18, 48, 8, 10, "#ffd54f"); dot(38, 48, 8, 10, "#ffd54f");
+  } else if (meta.type === "treant") {
+    dot(10, 6, 44, 20, "#2e7d32"); dot(6, 14, 52, 14, "#1b5e20"); dot(20, 24, 24, 32, "#5d4037");
+    dot(12, 30, 8, 16, "#4e342e"); dot(44, 30, 8, 16, "#4e342e"); dot(24, 30, 5, 5, "#ffea00"); dot(35, 30, 5, 5, "#ffea00");
+    dot(26, 40, 12, 6, "#3e2723"); dot(14, 54, 36, 6, "#4e342e");
+  } else if (meta.type === "chimera") {
+    dot(12, 14, 16, 14, "#d84315"); dot(14, 18, 4, 3, "#ffeb3b"); dot(22, 18, 4, 3, "#ffeb3b");
+    dot(36, 14, 16, 14, "#6a1b9a"); dot(38, 18, 4, 3, "#00e5ff"); dot(46, 18, 4, 3, "#00e5ff");
+    dot(16, 28, 32, 22, "#8d6e63"); dot(50, 20, 6, 24, "#388e3c"); dot(18, 50, 8, 10, "#4e342e"); dot(38, 50, 8, 10, "#4e342e");
+  } else if (meta.type === "reaper") {
+    dot(18, 8, 28, 46, "#212121"); dot(22, 12, 20, 16, "#000000"); dot(25, 18, 4, 3, "#ff1744"); dot(35, 18, 4, 3, "#ff1744");
+    dot(10, 8, 4, 50, "#8d6e63"); dot(10, 6, 26, 5, "#b0bec5"); dot(14, 11, 18, 3, "#eceff1");
+  } else if (meta.type === "demon") {
+    dot(18, 6, 5, 8, "#ffd54f"); dot(41, 6, 5, 8, "#ffd54f"); dot(20, 12, 24, 14, "#b71c1c");
+    dot(24, 17, 4, 3, "#ffea00"); dot(36, 17, 4, 3, "#ffea00"); dot(14, 26, 36, 24, "#263238"); dot(22, 30, 20, 16, "#d32f2f");
+    dot(50, 10, 5, 46, "#ff5252"); dot(16, 50, 10, 10, "#111111"); dot(38, 50, 10, 10, "#111111");
+  } else if (meta.type === "boss_demon") {
+    dot(4, 10, 14, 26, "#8e0000"); dot(46, 10, 14, 26, "#8e0000"); dot(18, 4, 5, 9, "#ffd54f"); dot(41, 4, 5, 9, "#ffd54f");
+    dot(20, 10, 24, 16, "#c62828"); dot(23, 16, 5, 4, "#ffeb3b"); dot(36, 16, 5, 4, "#ffeb3b");
+    dot(14, 26, 36, 26, "#b71c1c"); dot(20, 30, 24, 18, "#ff8a65"); dot(18, 52, 10, 8, "#4a0000"); dot(36, 52, 10, 8, "#4a0000");
+  } else if (meta.type === "boss_dragon") {
+    dot(2, 8, 18, 28, "#1565c0"); dot(44, 8, 18, 28, "#1565c0"); dot(22, 6, 20, 18, "#1976d2");
+    dot(18, 2, 5, 8, "#ffd740"); dot(41, 2, 5, 8, "#ffd740"); dot(24, 13, 5, 4, "#ff1744"); dot(35, 13, 5, 4, "#ff1744");
+    dot(16, 24, 32, 28, "#0d47a1"); dot(22, 28, 20, 20, "#80d8ff"); dot(16, 52, 10, 8, "#ffd740"); dot(38, 52, 10, 8, "#ffd740");
+  } else if (meta.type === "boss_angel") {
+    dot(2, 10, 18, 30, "#212121"); dot(44, 10, 18, 30, "#f5f5f5"); dot(22, 4, 20, 3, "#ffd700");
+    dot(22, 10, 20, 16, "#ffe0c8"); dot(25, 16, 4, 4, "#e040fb"); dot(35, 16, 4, 4, "#ffd700");
+    dot(18, 26, 28, 26, "#4a148c"); dot(24, 30, 16, 18, "#ffffff"); dot(20, 52, 9, 8, "#212121"); dot(35, 52, 9, 8, "#212121");
+  } else {
+    dot(6, 10, 16, 16, "#00695c"); dot(42, 10, 16, 16, "#6a1b9a"); dot(22, 6, 20, 18, "#2e7d32");
+    dot(10, 16, 4, 3, "#ff1744"); dot(48, 16, 4, 3, "#ffea00"); dot(26, 13, 5, 4, "#00e5ff"); dot(33, 13, 5, 4, "#00e5ff");
+    dot(14, 24, 36, 28, "#1b5e20"); dot(22, 30, 20, 16, "#aeea00"); dot(14, 52, 36, 8, "#004d40");
+  }
+  enemySpriteCache[key] = c.toDataURL();
+  return enemySpriteCache[key];
+}
+
+let gameData = {
+  stones: 3000, books: 30, gold: 1000, maxStage: 1,
+  party: Array.of(1), oshiId: 1,
+  owned: { 1: { level: 1, dupes: 0, weaponId: null, armorId: null } },
+  weapons: {}, armors: {}, stats: { wins: 0, pulls: 0, totalGold: 1000 }, claimedQuests: new Array()
+};
+function saveToLocal() {
+  try { localStorage.setItem("dq_rpg_save_v5", JSON.stringify(gameData)); } catch (e) {}
+}
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem("dq_rpg_save_v5") || localStorage.getItem("dq_rpg_save_v4") || localStorage.getItem("dq_rpg_save_v3");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.owned) {
+        gameData = Object.assign(gameData, parsed);
+        if (typeof gameData.gold !== "number") gameData.gold = 1000;
+        if (!gameData.weapons) gameData.weapons = {};
+        if (!gameData.armors) gameData.armors = {};
+        if (!gameData.stats) gameData.stats = { wins: 0, pulls: 0, totalGold: gameData.gold };
+        if (!Array.isArray(gameData.claimedQuests)) gameData.claimedQuests = new Array();
+      }
+    }
+  } catch (e) {}
+  if (!gameData.owned || Object.keys(gameData.owned).length === 0) gameData.owned = { 1: { level: 1, dupes: 0, weaponId: null, armorId: null } };
+  if (!gameData.oshiId || !gameData.owned[gameData.oshiId]) gameData.oshiId = Number(Object.keys(gameData.owned).at(0));
+  if (!Array.isArray(gameData.party) || gameData.party.length === 0) gameData.party = Array.of(gameData.oshiId);
+  else {
+    gameData.party = gameData.party.filter(id => id && gameData.owned[id]);
+    if (gameData.party.length === 0) gameData.party = Array.of(gameData.oshiId);
+  }
+}
+
+function getWeaponStats(wId) {
+  const w = WEAPONS.find(x => x.id === wId);
+  const owned = gameData.weapons[wId];
+  if (!w || !owned) return null;
+  const mult = 1 + (owned.level - 1) * 0.25;
+  return { ...w, level: owned.level, atk: Math.floor(w.bonusAtk * mult), hp: Math.floor(w.bonusHp * mult) };
+}
+function getArmorStats(aId) {
+  const a = ARMORS.find(x => x.id === aId);
+  const owned = gameData.armors[aId];
+  if (!a || !owned) return null;
+  const mult = 1 + (owned.level - 1) * 0.25;
+  return { ...a, level: owned.level, atk: Math.floor(a.bonusAtk * mult), hp: Math.floor(a.bonusHp * mult) };
+}
+function getCharStats(id) {
+  const char = CHARACTERS.find(c => c.id === id) || CHARACTERS.at(0);
+  const info = gameData.owned[id] || { level: 1, dupes: 0, weaponId: null, armorId: null };
+  const maxLv = BASE_MAX_LEVEL + info.dupes * DUPE_LEVEL_BONUS;
+  const lv = Math.min(info.level, maxLv);
+  const mult = 1 + (lv - 1) * 0.08 + info.dupes * 0.15;
+  const wStats = info.weaponId ? getWeaponStats(info.weaponId) : null;
+  const aStats = info.armorId ? getArmorStats(info.armorId) : null;
+  return {
+    ...char, level: lv, dupes: info.dupes, maxLv, weapon: wStats, armor: aStats,
+    hp: Math.floor(char.baseHp * mult) + (wStats ? wStats.hp : 0) + (aStats ? aStats.hp : 0),
+    atk: Math.floor(char.baseAtk * mult) + (wStats ? wStats.atk : 0) + (aStats ? aStats.atk : 0)
+  };
+}
+
+function equipWeaponToChar(charId, weaponId) {
+  if (!gameData.owned[charId]) return;
+  if (!weaponId || weaponId === "") {
+    gameData.owned[charId].weaponId = null;
+  } else {
+    const wId = Number(weaponId);
+    Object.keys(gameData.owned).forEach(cid => {
+      if (gameData.owned[cid].weaponId === wId) gameData.owned[cid].weaponId = null;
+    });
+    gameData.owned[charId].weaponId = wId;
+  }
+  refreshAllOpenModals();
+}
+function equipArmorToChar(charId, armorId) {
+  if (!gameData.owned[charId]) return;
+  if (!armorId || armorId === "") {
+    gameData.owned[charId].armorId = null;
+  } else {
+    const aId = Number(armorId);
+    Object.keys(gameData.owned).forEach(cid => {
+      if (gameData.owned[cid].armorId === aId) gameData.owned[cid].armorId = null;
+    });
+    gameData.owned[charId].armorId = aId;
+  }
+  refreshAllOpenModals();
+}
+function unequipWeaponById(wId) {
+  Object.keys(gameData.owned).forEach(cid => {
+    if (gameData.owned[cid].weaponId === wId) gameData.owned[cid].weaponId = null;
+  });
+  refreshAllOpenModals();
+}
+function unequipArmorById(aId) {
+  Object.keys(gameData.owned).forEach(cid => {
+    if (gameData.owned[cid].armorId === aId) gameData.owned[cid].armorId = null;
+  });
+  refreshAllOpenModals();
+}
+function refreshAllOpenModals() {
+  updateAllUI();
+  if (document.getElementById("modal-weapon").classList.contains("active")) renderWeaponModal();
+  if (document.getElementById("modal-train").classList.contains("active")) renderTrainModal();
+  if (document.getElementById("modal-party").classList.contains("active")) renderPartyModal();
+}
+
+function getElemMultiplier(atkElem, defElem) {
+  if ((atkElem === "火" && defElem === "風") || (atkElem === "風" && defElem === "水") || (atkElem === "水" && defElem === "火")) return 1.5;
+  if ((atkElem === "風" && defElem === "火") || (atkElem === "水" && defElem === "風") || (atkElem === "火" && defElem === "水")) return 0.7;
+  if ((atkElem === "光" && defElem === "闇") || (atkElem === "闇" && defElem === "光")) return 1.5;
+  return 1.0;
+}
+function getOshiQuote(char) {
+  if (!char) return "「いつでも出撃できます！」";
+  if (char.rarity === "LR") return "「やり直しだ……天秤はすでに傾いた！」";
+  if (char.rarity === "UR") return "「うぉw」";
+  if (char.rarity === "SSR") return "「我が力、勝利のために捧げよう！」";
+  if (char.rarity === "SR") return "「準備は万端だ、いつでも行けるぞ！」";
+  return "「今日も一緒に頑張りましょう！」";
+}
+function updateOshiDisplay() {
+  const oshi = getCharStats(gameData.oshiId);
+  document.getElementById("fav-char-img").src = getCharSprite(oshi);
+  document.getElementById("fav-char-name").textContent = `👑 [${oshi.rarity}] ${oshi.name} Lv.${oshi.level}`;
+  document.getElementById("fav-char-equip").textContent = oshi.weapon ? `🗡️ 武器: ${oshi.weapon.name} (Lv.${oshi.weapon.level})` : "🗡️ 武器: なし";
+  document.getElementById("fav-char-armor").textContent = oshi.armor ? `🛡️ 防具: ${oshi.armor.name} (Lv.${oshi.armor.level})` : "🛡️ 防具: なし";
+  document.getElementById("fav-char-quote").textContent = getOshiQuote(oshi);
+}
+function talkFavoriteChar() {
+  const oshi = getCharStats(gameData.oshiId);
+  const quoteEl = document.getElementById("fav-char-quote");
+  if (oshi.rarity === "LR") quoteEl.textContent = "「やり直しだ！」";
+  else if (oshi.rarity === "UR") quoteEl.textContent = "「うぉw」";
+  else {
+    const lines = Array.of(getOshiQuote(oshi), `「とくぎ『${oshi.skill}』の調子もバッチリだ！」`, `「${oshi.elem}属性の相性を活かそう！」`);
+    quoteEl.textContent = lines.at(Math.floor(Math.random() * lines.length));
+  }
+}
+
+function setOshiChar(id) {
+  if (!gameData.owned[id]) return;
+  gameData.oshiId = id; saveToLocal(); updateOshiDisplay(); renderOshiModal();
+}
+function updateAllUI() {
+  document.getElementById("stone-count").textContent = gameData.stones;
+  document.getElementById("book-count").textContent = gameData.books;
+  document.getElementById("gold-count").textContent = gameData.gold;
+  document.getElementById("max-stage-display").textContent = gameData.maxStage;
+  updateOshiDisplay();
+  let totalHp = 0, totalAtk = 0;
+  const namesHtml = gameData.party.map(id => {
+    const s = getCharStats(id);
+    totalHp += s.hp; totalAtk += s.atk;
+    const eqTxt = (s.weapon ? ` [🗡️${s.weapon.name}]` : "") + (s.armor ? ` [🛡️${s.armor.name}]` : "");
+    return `<div><span class="elem-tag elem-${s.elem}">${s.elem}</span><span class="rarity-${s.rarity}">[${s.rarity}]</span> ${s.name} (Lv.${s.level})${eqTxt}</div>`;
+  }).join("");
+  document.getElementById("mini-party-names").innerHTML = namesHtml || "未編成";
+  document.getElementById("mini-hp").textContent = totalHp;
+  document.getElementById("mini-atk").textContent = totalAtk;
+  const hasClaimable = QUESTS.some(q => !gameData.claimedQuests.includes(q.id) && getQuestProgress(q) >= q.target);
+  document.getElementById("quest-badge").style.display = hasClaimable ? "inline-block" : "none";
+  renderMap(); saveToLocal();
+}
+function renderMap() {
+  const maxShow = Math.max(15, gameData.maxStage + 4);
+  const canvas = document.getElementById("map-canvas"), nodesBox = document.getElementById("map-nodes"), svg = document.getElementById("map-svg");
+  const rowH = 100;
+  canvas.style.height = (maxShow * rowH + 60) + "px";
+  let nodesHtml = "", linesHtml = "", prevX = 50, prevY = 0;
+  for (let i = 1; i <= maxShow; i++) {
+    const st = maxShow - i + 1, x = 50 + Math.sin(st * 1.1) * 28, y = i * rowH - 35;
+    if (i > 1) linesHtml += `<line x1="${prevX}%" y1="${prevY}" x2="${x}%" y2="${y}" stroke="#8c6d3f" stroke-width="4" stroke-dasharray="6,4" />`;
+    prevX = x; prevY = y;
+    const isBoss = st % 10 === 0, isLocked = st > gameData.maxStage, isCurrent = st === gameData.maxStage, isCleared = st < gameData.maxStage;
+    const stElem = ELEMENTS.at((st - 1) % 5);
+    const cls = `stage-node ${isBoss ? "boss" : ""} ${isLocked ? "locked" : ""} ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}`;
+    nodesHtml += `<div class="${cls}" style="left:${x}%; top:${y}px;" onclick="onClickStage(${st})">
+      <div class="node-circle">${isBoss ? "魔王" : st}</div><div class="node-pedestal"></div>
+      <div class="node-label"><span class="elem-tag elem-${stElem}">${stElem}</span>第${st}階層${isBoss ? "【BOSS】" : ""}</div></div>`;
+  }
+  svg.innerHTML = linesHtml; nodesBox.innerHTML = nodesHtml;
+}
+function openModal(id) {
+  document.getElementById(id).classList.add("active");
+  if (id === "modal-train") renderTrainModal();
+  if (id === "modal-weapon") renderWeaponModal();
+  if (id === "modal-dex") renderDexModal();
+  if (id === "modal-party") renderPartyModal();
+  if (id === "modal-oshi") renderOshiModal();
+  if (id === "modal-quest") renderQuestModal();
+}
+function closeModal(id) { document.getElementById(id).classList.remove("active"); }
+function downloadSave() {
+  const blob = new Blob(Array.of(JSON.stringify(gameData, null, 2)), { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "dq_rpg_save.json"; a.click();
+}
+function loadSave(e) {
+  const file = e.target.files.item(0); if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data && data.owned) { gameData = Object.assign(gameData, data); updateAllUI(); alert("ぼうけんのしょを読み込みました！"); }
+    } catch (err) { alert("セーブデータの形式が正しくありません"); }
+  };
+  reader.readAsText(file);
+}
+let gachaQueue = new Array(), gachaIndex = 0, gachaPhase = "idle", gachaTimer = null;
+function pullGacha(times) {
+  const cost = times * 300;
+  if (gameData.stones < cost) { alert("聖晶石が足りません！"); return; }
+  gameData.stones -= cost; gameData.stats.pulls = (gameData.stats.pulls || 0) + times;
+  gachaQueue = new Array();
+  for (let i = 0; i < times; i++) {
+    const r = Math.random() * 100;
+    let rarity = r < 1.0 ? "LR" : (r < 2.5 ? "UR" : (r < 7.0 ? "SSR" : (r < 27.0 ? "SR" : "R")));
+    const pool = CHARACTERS.filter(c => c.rarity === rarity);
+    const picked = pool.at(Math.floor(Math.random() * pool.length));
+    const isNew = !gameData.owned[picked.id];
+    if (isNew) gameData.owned[picked.id] = { level: 1, dupes: 0, weaponId: null, armorId: null };
+    else gameData.owned[picked.id].dupes += 1;
+    gachaQueue.push({ kind: "char", item: picked, isNew });
+  }
+  updateAllUI(); renderGachaResultCards(); startGachaAnimation();
+}
+function pullWeaponGacha(times) {
+  const cost = times * 200;
+  if (gameData.gold < cost) { alert("黄金貨が足りません！"); return; }
+  gameData.gold -= cost; gachaQueue = new Array();
+  for (let i = 0; i < times; i++) {
+    const r = Math.random() * 100;
+    let rarity = r < 3 ? "UR" : (r < 12 ? "SSR" : (r < 40 ? "SR" : "R"));
+    const pool = WEAPONS.filter(w => w.rarity === rarity);
+    const w = pool.at(Math.floor(Math.random() * pool.length));
+    const isNew = !gameData.weapons[w.id];
+    if (isNew) gameData.weapons[w.id] = { level: 1 };
+    else gameData.weapons[w.id].level += 1;
+    gachaQueue.push({ kind: "weapon", item: w, isNew, newLv: gameData.weapons[w.id].level });
+  }
+  updateAllUI(); renderGachaResultCards(); startGachaAnimation();
+}
+function pullArmorGacha(times) {
+  const cost = times * 200;
+  if (gameData.gold < cost) { alert("黄金貨が足りません！"); return; }
+  gameData.gold -= cost; gachaQueue = new Array();
+  for (let i = 0; i < times; i++) {
+    const r = Math.random() * 100;
+    let rarity = r < 3 ? "UR" : (r < 12 ? "SSR" : (r < 40 ? "SR" : "R"));
+    const pool = ARMORS.filter(a => a.rarity === rarity);
+    const a = pool.at(Math.floor(Math.random() * pool.length));
+    const isNew = !gameData.armors[a.id];
+    if (isNew) gameData.armors[a.id] = { level: 1 };
+    else gameData.armors[a.id].level += 1;
+    gachaQueue.push({ kind: "armor", item: a, isNew, newLv: gameData.armors[a.id].level });
+  }
+  updateAllUI(); renderGachaResultCards(); startGachaAnimation();
+}
+function startGachaAnimation() { gachaIndex = 0; document.getElementById("gacha-anim-overlay").classList.add("active"); showGachaStep(); }
+function showGachaStep() {
+  if (gachaTimer) clearTimeout(gachaTimer);
+  const entry = gachaQueue.at(gachaIndex), obj = entry.item;
+  const overlay = document.getElementById("gacha-anim-overlay"), container = document.getElementById("gacha-stage-container");
+  document.getElementById("gacha-counter-badge").textContent = `${gachaIndex + 1} / ${gachaQueue.length} 連目`;
+  overlay.className = "gacha-anim-overlay active";
+  if (entry.kind === "weapon") overlay.classList.add("weapon-mode");
+  if (entry.kind === "armor") overlay.classList.add("armor-mode");
+  if (obj.rarity === "LR") overlay.classList.add("bg-LR");
+  else if (obj.rarity === "UR") overlay.classList.add("bg-UR");
+  else if (obj.rarity === "SSR") overlay.classList.add("bg-SSR");
+  else if (obj.rarity === "SR") overlay.classList.add("bg-SR");
+  gachaPhase = "circle";
+  const waitMs = obj.rarity === "LR" ? 1500 : (obj.rarity === "UR" ? 1300 : (obj.rarity === "SSR" ? 1000 : (obj.rarity === "SR" ? 750 : 500)));
+  if (entry.kind === "weapon" || entry.kind === "armor") {
+    const icon = entry.kind === "weapon" ? "⚒️" : "🛡️";
+    const forgeLabel = obj.rarity === "UR" ? "🔥神話鍛造🔥" : (obj.rarity === "SSR" ? "✨黄金の槌音✨" : (obj.rarity === "SR" ? "💠蒼炎の炉💠" : "🔨武具鍛錬"));
+    container.innerHTML = `<div class="forge-anvil rank-${obj.rarity}"><div>${icon}</div><div style="font-size:1.3rem; margin-top:6px;">${forgeLabel}</div></div>`;
+  } else {
+    const rankLabel = obj.rarity === "LR" ? "⚖️やり直しだ!!⚖️" : (obj.rarity === "UR" ? "★虹の奇跡★" : (obj.rarity === "SSR" ? "金色の輝き！" : (obj.rarity === "SR" ? "蒼き魔力" : "召喚陣")));
+    container.innerHTML = `<div class="magic-circle rank-${obj.rarity}">${rankLabel}</div>`;
+  }
+  gachaTimer = setTimeout(() => { revealCurrentGachaCard(); }, waitMs);
+}
+function revealCurrentGachaCard() {
+  if (gachaTimer) clearTimeout(gachaTimer);
+  gachaPhase = "reveal";
+  const entry = gachaQueue.at(gachaIndex), obj = entry.item;
+  const container = document.getElementById("gacha-stage-container");
+  if (entry.kind === "weapon" || entry.kind === "armor") {
+    const isW = entry.kind === "weapon";
+    const imgSrc = isW ? getWeaponSprite(obj) : getArmorSprite(obj);
+    const banner = obj.rarity === "UR" ? "🌈 神話級武具 誕生!! 🌈" : (obj.rarity === "SSR" ? "✨ 伝説の聖武具 完成 ✨" : (obj.rarity === "SR" ? "💠 名工の業物 💠" : (isW ? "🗡️ 武器獲得" : "🛡️ 防具獲得")));
+    container.innerHTML = `<div class="gacha-single-reveal reveal-${obj.rarity}">
+      <div style="font-size:1.1rem; font-weight:bold; color:#ffd700; margin-bottom:6px;">${banner}</div>
+      <div class="rarity-${obj.rarity}" style="font-size:1.25rem;">${isW ? "🗡️" : "🛡️"} [${obj.rarity}] ${obj.name}</div>
+      <div class="res-badge">解像度: 512×512px</div>
+      <img src="${imgSrc}" class="pixel-art" width="156" height="156" style="margin:10px auto;">
+      <div style="font-size:0.95rem; color:#ffe082;">基本ATK +${obj.bonusAtk} ／ 基本HP +${obj.bonusHp}</div>
+      <div style="color:#ff8a80; font-weight:bold; margin-top:4px;">${entry.isNew ? "🆕 新規武具 獲得！" : `🔨 自動鍛冶 Lv.${entry.newLv} に強化！`}</div>
+      <div class="tap-next-hint">▼ タップして次へ ▼</div></div>`;
+  } else {
+    const banner = obj.rarity === "LR" ? "⚖️ LEGEND RARE 降臨!! ⚖️" : (obj.rarity === "UR" ? "🌈 ULTRA RARE 降臨!! 🌈" : (obj.rarity === "SSR" ? "✨ SUPER SPECIAL RARE ✨" : (obj.rarity === "SR" ? "💠 SUPER RARE 💠" : "RARE")));
+    container.innerHTML = `<div class="gacha-single-reveal reveal-${obj.rarity}">
+      <div style="font-size:1.1rem; font-weight:bold; color:#ffd700; margin-bottom:6px;">${banner}</div>
+      <div class="rarity-${obj.rarity}" style="font-size:1.25rem;"><span class="elem-tag elem-${obj.elem}">${obj.elem}</span>[${obj.rarity}] ${obj.name}</div>
+      <div class="res-badge">解像度: 512×512px</div>
+      <img src="${getCharSprite(obj)}" class="pixel-art" width="156" height="156" style="margin:10px auto;">
+      <div style="color:#ff8a80; font-weight:bold;">${entry.isNew ? "🆕 新規加入！" : "💎 限界突破 +1"}</div>
+      <div class="tap-next-hint">▼ タップして次へ ▼</div></div>`;
+  }
+}
+function onTapGachaOverlay() {
+  if (gachaPhase === "circle") { revealCurrentGachaCard(); return; }
+  if (gachaPhase === "reveal") { gachaIndex++; if (gachaIndex < gachaQueue.length) showGachaStep(); else finishGachaAnimation(); }
+}
+function skipAllGacha(e) { e.stopPropagation(); finishGachaAnimation(); }
+function finishGachaAnimation() { if (gachaTimer) clearTimeout(gachaTimer); gachaPhase = "idle"; document.getElementById("gacha-anim-overlay").className = "gacha-anim-overlay"; }
+function renderGachaResultCards() {
+  document.getElementById("gacha-results").innerHTML = gachaQueue.map(entry => {
+    const obj = entry.item;
+    if (entry.kind === "weapon" || entry.kind === "armor") {
+      const isW = entry.kind === "weapon";
+      return `<div class="parchment-card ${obj.rarity.toLowerCase()}-card">
+        <div><span class="rarity-${obj.rarity}">[${obj.rarity}]</span> <b>${isW ? "🗡️" : "🛡️"} ${obj.name}</b></div>
+        <div class="res-badge">512×512px</div>
+        <img src="${isW ? getWeaponSprite(obj) : getArmorSprite(obj)}" class="pixel-art" width="82" height="82">
+        <div style="font-size:0.85rem; color:${entry.isNew ? "#c0392b" : "#1565c0"}; font-weight:bold;">${entry.isNew ? "NEW 獲得!" : `自動鍛冶 Lv.${entry.newLv}!`}</div></div>`;
+    }
+    return `<div class="parchment-card ${obj.rarity.toLowerCase()}-card">
+      <div><span class="elem-tag elem-${obj.elem}">${obj.elem}</span><span class="rarity-${obj.rarity}">[${obj.rarity}]</span> <b>${obj.name}</b></div>
+      <div class="res-badge">512×512px</div>
+      <img src="${getCharSprite(obj)}" class="pixel-art" width="82" height="82">
+      <div style="font-size:0.85rem; color:#c0392b; font-weight:bold;">${entry.isNew ? "NEW!" : "限界突破+1"}</div></div>`;
+  }).join("");
+}
+function buildEquipSelectorsHtml(charId, curWeaponId, curArmorId) {
+  const ownedWIds = Object.keys(gameData.weapons).map(Number);
+  let wOpts = `<option value="">🗡️ 武器なし（解除）</option>`;
+  ownedWIds.forEach(wId => {
+    const w = getWeaponStats(wId);
+    wOpts += `<option value="${wId}" ${curWeaponId === wId ? "selected" : ""}>🗡️[${w.rarity}]${w.name} Lv.${w.level}</option>`;
+  });
+  const ownedAIds = Object.keys(gameData.armors).map(Number);
+  let aOpts = `<option value="">🛡️ 防具なし（解除）</option>`;
+  ownedAIds.forEach(aId => {
+    const a = getArmorStats(aId);
+    aOpts += `<option value="${aId}" ${curArmorId === aId ? "selected" : ""}>🛡️[${a.rarity}]${a.name} Lv.${a.level}</option>`;
+  });
+  return `<div class="equip-select-row"><select onchange="equipWeaponToChar(${charId}, this.value)">${wOpts}</select></div>
+          <div class="equip-select-row"><select onchange="equipArmorToChar(${charId}, this.value)">${aOpts}</select></div>`;
+}
+function renderTrainModal() {
+  document.getElementById("modal-book-count").textContent = gameData.books;
+  const ids = Object.keys(gameData.owned).map(Number);
+  document.getElementById("train-grid").innerHTML = ids.map(id => {
+    const c = getCharStats(id), isMax = c.level >= c.maxLv;
+    const eqInfo = (c.weapon ? `🗡️${c.weapon.name} ` : "🗡️なし ") + (c.armor ? `🛡️${c.armor.name}` : "🛡️なし");
+    return `<div class="parchment-card ${c.rarity.toLowerCase()}-card">
+      <div><span class="elem-tag elem-${c.elem}">${c.elem}</span><span class="rarity-${c.rarity}">[${c.rarity}]</span> <b>${c.name}</b></div>
+      <img src="${getCharSprite(c)}" class="pixel-art" width="76" height="76">
+      <div style="font-size:0.84rem; margin:4px 0;">Lv.${c.level} / ${c.maxLv} (凸:${c.dupes})<br>総HP:${c.hp} ／ 総ATK:${c.atk}</div>
+      <div class="equip-badge">${eqInfo}</div>
+      ${buildEquipSelectorsHtml(c.id, c.weapon ? c.weapon.id : null, c.armor ? c.armor.id : null)}
+      <div class="book-controls"><div class="book-input-row">
+        <button class="mini-btn" ${isMax || gameData.books < 1 ? "disabled" : ""} onclick="useBooks(${c.id}, 1)">+1冊</button>
+        <button class="mini-btn" ${isMax || gameData.books < 1 ? "disabled" : ""} onclick="useBooks(${c.id}, 10)">+10冊</button>
+        <button class="mini-btn" ${isMax || gameData.books < 1 ? "disabled" : ""} onclick="useBooks(${c.id}, 999)">MAX</button>
+      </div></div></div>`;
+  }).join("");
+}
+function useBooks(id, amount) {
+  const info = gameData.owned[id]; if (!info || gameData.books <= 0) return;
+  const maxLv = BASE_MAX_LEVEL + info.dupes * DUPE_LEVEL_BONUS;
+  const actualUse = Math.min(amount, gameData.books, maxLv - info.level);
+  if (actualUse <= 0) return;
+  gameData.books -= actualUse; info.level += actualUse; updateAllUI(); renderTrainModal();
+}
+function switchEquipTab(tab) {
+  document.getElementById("equip-tab-weapon").style.display = tab === "weapon" ? "block" : "none";
+  document.getElementById("equip-tab-armor").style.display = tab === "armor" ? "block" : "none";
+  document.getElementById("equip-tab-chars").style.display = tab === "chars" ? "block" : "none";
+}
+function renderWeaponModal() {
+  document.getElementById("modal-gold-count").textContent = gameData.gold;
+  const ownedWIds = Object.keys(gameData.weapons).map(Number);
+  const ownedAIds = Object.keys(gameData.armors).map(Number);
+  const ownedCharIds = Object.keys(gameData.owned).map(Number);
+  document.getElementById("weapon-grid").innerHTML = ownedWIds.length === 0 ? `<p>所持武器がありません。</p>` : ownedWIds.map(wId => {
+    const w = getWeaponStats(wId), cost = w.level * 150;
+    const eqCid = Object.keys(gameData.owned).find(cid => gameData.owned[cid].weaponId === wId);
+    const eqName = eqCid ? CHARACTERS.find(c => c.id == eqCid).name : "未装備";
+    let opts = `<option value="">-- 装備先を選択 --</option>`;
+    ownedCharIds.forEach(cid => { const ch = CHARACTERS.find(x => x.id === cid); opts += `<option value="${cid}" ${Number(eqCid) === cid ? "selected" : ""}>[${ch.rarity}] ${ch.name}</option>`; });
+    return `<div class="parchment-card ${w.rarity.toLowerCase()}-card">
+      <div><span class="rarity-${w.rarity}">[${w.rarity}]</span> <b>🗡️ ${w.name}</b></div>
+      <img src="${getWeaponSprite(w)}" class="pixel-art" width="72" height="72">
+      <div style="font-size:0.84rem; margin:4px 0;">強化 Lv.${w.level}<br>ATK +${w.atk} ／ HP +${w.hp}</div>
+      <div class="equip-badge">装備者: ${eqName}</div>
+      <button class="mini-btn" ${gameData.gold < cost ? "disabled" : ""} onclick="upgradeWeapon(${wId})">🔨 強化 (🪙${cost})</button>
+      <div class="equip-select-row"><select onchange="if(this.value) equipWeaponToChar(Number(this.value), ${wId})">${opts}</select></div>
+      ${eqCid ? `<button class="mini-btn" style="margin-top:4px; background:#5d4037;" onclick="unequipWeaponById(${wId})">装備を外す</button>` : ""}</div>`;
+  }).join("");
+  document.getElementById("armor-grid").innerHTML = ownedAIds.length === 0 ? `<p>所持防具がありません。</p>` : ownedAIds.map(aId => {
+    const a = getArmorStats(aId), cost = a.level * 150;
+    const eqCid = Object.keys(gameData.owned).find(cid => gameData.owned[cid].armorId === aId);
+    const eqName = eqCid ? CHARACTERS.find(c => c.id == eqCid).name : "未装備";
+    let opts = `<option value="">-- 装備先を選択 --</option>`;
+    ownedCharIds.forEach(cid => { const ch = CHARACTERS.find(x => x.id === cid); opts += `<option value="${cid}" ${Number(eqCid) === cid ? "selected" : ""}>[${ch.rarity}] ${ch.name}</option>`; });
+    return `<div class="parchment-card ${a.rarity.toLowerCase()}-card">
+      <div><span class="rarity-${a.rarity}">[${a.rarity}]</span> <b>🛡️ ${a.name}</b></div>
+      <img src="${getArmorSprite(a)}" class="pixel-art" width="72" height="72">
+      <div style="font-size:0.84rem; margin:4px 0;">強化 Lv.${a.level}<br>HP +${a.hp} ／ ATK +${a.atk}</div>
+      <div class="equip-badge">装備者: ${eqName}</div>
+      <button class="mini-btn" ${gameData.gold < cost ? "disabled" : ""} onclick="upgradeArmor(${aId})">🔨 強化 (🪙${cost})</button>
+      <div class="equip-select-row"><select onchange="if(this.value) equipArmorToChar(Number(this.value), ${aId})">${opts}</select></div>
+      ${eqCid ? `<button class="mini-btn" style="margin-top:4px; background:#5d4037;" onclick="unequipArmorById(${aId})">装備を外す</button>` : ""}</div>`;
+  }).join("");
+  document.getElementById("char-equip-overview").innerHTML = ownedCharIds.map(cid => {
+    const c = getCharStats(cid);
+    return `<div class="parchment-card ${c.rarity.toLowerCase()}-card">
+      <div><span class="rarity-${c.rarity}">[${c.rarity}]</span> <b>${c.name}</b></div>
+      <img src="${getCharSprite(c)}" class="pixel-art" width="68" height="68">
+      <div class="equip-badge">🗡️ ${c.weapon ? c.weapon.name : "なし"} ／ 🛡️ ${c.armor ? c.armor.name : "なし"}</div>
+      ${buildEquipSelectorsHtml(c.id, c.weapon ? c.weapon.id : null, c.armor ? c.armor.id : null)}</div>`;
+  }).join("");
+}
+function upgradeWeapon(wId) { const w = gameData.weapons[wId], cost = w.level * 150; if (!w || gameData.gold < cost) return; gameData.gold -= cost; w.level += 1; refreshAllOpenModals(); }
+function upgradeArmor(aId) { const a = gameData.armors[aId], cost = a.level * 150; if (!a || gameData.gold < cost) return; gameData.gold -= cost; a.level += 1; refreshAllOpenModals(); }
+let dexFilter = "ALL";
+function setDexFilter(f) { dexFilter = f; renderDexModal(); }
+function renderDexModal() {
+  document.getElementById("dex-count").textContent = Object.keys(gameData.owned).length;
+  const list = dexFilter === "ALL" ? CHARACTERS : CHARACTERS.filter(c => c.rarity === dexFilter);
+  document.getElementById("dex-grid").innerHTML = list.map(c => {
+    const owned = !!gameData.owned[c.id], st = getCharStats(c.id);
+    return `<div class="parchment-card ${owned ? c.rarity.toLowerCase() + "-card" : "unowned"}">
+      <div><span class="elem-tag elem-${c.elem}">${c.elem}</span><span class="rarity-${c.rarity}">[${c.rarity}]</span> <b>${owned ? c.name : "？？？？"}</b></div>
+      <img src="${getCharSprite(c)}" class="pixel-art" width="76" height="76">
+      <div style="font-size:0.8rem;">${owned ? `とくぎ: ${c.skill}<br>HP:${st.hp} / ATK:${st.atk}` : "未発見"}</div></div>`;
+  }).join("");
+}
+function renderPartyModal() {
+  const ids = Object.keys(gameData.owned).map(Number);
+  document.getElementById("party-grid").innerHTML = ids.map(id => {
+    const c = getCharStats(id), inParty = gameData.party.includes(id);
+    return `<div class="parchment-card ${c.rarity.toLowerCase()}-card">
+      <div><span class="elem-tag elem-${c.elem}">${c.elem}</span><span class="rarity-${c.rarity}">[${c.rarity}]</span> <b>${c.name}</b></div>
+      <img src="${getCharSprite(c)}" class="pixel-art" width="72" height="72">
+      <div style="font-size:0.82rem;">Lv.${c.level} / HP:${c.hp} / ATK:${c.atk}</div>
+      ${buildEquipSelectorsHtml(c.id, c.weapon ? c.weapon.id : null, c.armor ? c.armor.id : null)}
+      <button class="mini-btn" style="margin-top:6px; background:${inParty ? "#b71c1c" : ""};" onclick="togglePartyMember(${id})">
+        ${inParty ? "パーティから外す" : "パーティに加える"}</button></div>`;
+  }).join("");
+}
+function togglePartyMember(id) {
+  const idx = gameData.party.indexOf(id);
+  if (idx >= 0) { if (gameData.party.length <= 1) { alert("最低1名は編成が必要です！"); return; } gameData.party.splice(idx, 1); }
+  else { if (gameData.party.length >= 3) { alert("パーティは最大3名までです！"); return; } gameData.party.push(id); }
+  updateAllUI(); renderPartyModal();
+}
+function renderOshiModal() {
+  const ownedIds = Object.keys(gameData.owned).map(Number);
+  document.getElementById("oshi-grid").innerHTML = ownedIds.map(id => {
+    const c = getCharStats(id), isCurrent = c.id === gameData.oshiId;
+    return `<div class="parchment-card ${c.rarity.toLowerCase()}-card">
+      <div><span class="rarity-${c.rarity}">[${c.rarity}]</span> <b>${c.name}</b></div>
+      <img src="${getCharSprite(c)}" class="pixel-art" width="76" height="76">
+      <div style="font-size:0.82rem; margin:4px 0;">Lv.${c.level} / HP:${c.hp} / ATK:${c.atk}</div>
+      <button class="mini-btn" ${isCurrent ? "disabled" : ""} onclick="setOshiChar(${c.id})">${isCurrent ? "★ 現在の推し" : "推しに設定する"}</button></div>`;
+  }).join("");
+}
+function getQuestProgress(q) { return q.key === "maxStage" ? gameData.maxStage : (gameData.stats[q.key] || 0); }
+function renderQuestModal() {
+  document.getElementById("quest-list").innerHTML = QUESTS.map(q => {
+    const claimed = gameData.claimedQuests.includes(q.id), prog = Math.min(getQuestProgress(q), q.target), ready = !claimed && prog >= q.target;
+    return `<div class="parchment-card" style="flex-direction:row; align-items:center; text-align:left; gap:12px;">
+      <div style="flex:1;"><div style="font-weight:bold;">${q.title}</div>
+        <div style="font-size:0.86rem; color:#5c3a21;">進行度: ${prog} / ${q.target} ｜ 報酬: <b>${q.label}</b></div></div>
+      <button class="mini-btn" ${!ready ? "disabled" : ""} style="${ready ? "background:#2e7d32; border-color:#a5d6a7;" : ""}" onclick="claimQuest('${q.id}')">
+        ${claimed ? "受取済" : (ready ? "🎁 受け取る" : "未達成")}</button></div>`;
+  }).join("");
+}
+function claimQuest(qId) {
+  const q = QUESTS.find(x => x.id === qId);
+  if (!q || gameData.claimedQuests.includes(qId) || getQuestProgress(q) < q.target) return;
+  gameData.claimedQuests.push(qId);
+  if (q.rewardType === "stones") gameData.stones += q.rewardAmt;
+  if (q.rewardType === "books") gameData.books += q.rewardAmt;
+  updateAllUI(); renderQuestModal();
+}
+let selectedStage = 1, battleState = null, isAutoMode = false, battleSpeed = 1, battleTimeout = null, autoLapCount = 0, autoEarnedStones = 0;
+function onClickStage(st) {
+  if (st > gameData.maxStage) { alert("まだこの階層には挑戦できません！"); return; }
+  selectedStage = st;
+  if (st % 10 === 0) {
+    const cutin = document.getElementById("boss-cutin"), meta = getEnemyMeta(st, true);
+    document.getElementById("boss-cutin-title").textContent = `第${st}階層 ${meta.name} が あらわれた！`;
+    cutin.classList.add("active");
+    setTimeout(() => { cutin.classList.remove("active"); startStageBattle(st); }, 1100);
+  } else startStageBattle(st);
+}
+function startStageBattle(st) {
+  if (battleTimeout) { clearTimeout(battleTimeout); battleTimeout = null; }
+  selectedStage = st; openModal("modal-battle");
+  document.getElementById("battle-stage-title").textContent = `第${st}階層 討伐戦`;
+  document.getElementById("btn-retry").style.display = "none"; document.getElementById("btn-next").style.display = "none";
+  const isBoss = st % 10 === 0, elem = ELEMENTS.at((st - 1) % 5), mult = Math.pow(1.18, st - 1), meta = getEnemyMeta(st, isBoss);
+  const enemy = { name: `${meta.name} Lv.${st}`, elem, maxHp: Math.floor((isBoss ? 900 : 260) * mult), hp: Math.floor((isBoss ? 900 : 260) * mult), atk: Math.floor((isBoss ? 95 : 35) * mult), isBoss, turnCount: 0 };
+  document.getElementById("enemy-sprite-img").src = getEnemySprite(st, isBoss);
+  const partyMembers = gameData.party.map(id => { const s = getCharStats(id); return { ...s, curHp: s.hp, maxHp: s.hp, sp: 1, defending: false }; });
+  battleState = { stage: st, enemy, party: partyMembers, turnIdx: 0, phase: "player_input" };
+  document.getElementById("battle-log").innerHTML = `<div>⚔️ [${elem}属性] ${enemy.name} が あらわれた！</div>`;
+  renderBattleScreen(); prepareTurn();
+}
+function renderBattleScreen() {
+  if (!battleState) return;
+  const { enemy, party, turnIdx, phase } = battleState;
+  document.getElementById("enemy-name").innerHTML = `<span class="elem-tag elem-${enemy.elem}">${enemy.elem}</span>${enemy.name}`;
+  document.getElementById("enemy-hp-text").textContent = `${Math.max(0, enemy.hp)} / ${enemy.maxHp}`;
+  document.getElementById("enemy-hp-bar").style.width = `${Math.max(0, (enemy.hp / enemy.maxHp) * 100)}%`;
+  document.getElementById("battle-party-cards").innerHTML = party.map((m, idx) => {
+    const dead = m.curHp <= 0, active = !dead && phase === "player_input" && idx === turnIdx;
+    return `<div class="dq-member-box ${active ? "active-turn" : ""} ${dead ? "dead" : ""}">
+      <img src="${getCharSprite(m)}" class="pixel-art" width="44" height="44" style="margin:0;">
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><span class="elem-tag elem-${m.elem}">${m.elem}</span>${m.name}</div>
+        <div class="hp-bar-wrap"><div class="hp-fill-party" style="width:${Math.max(0, (m.curHp / m.maxHp) * 100)}%;"></div></div>
+        <div>HP:${Math.max(0, m.curHp)} SP:${m.sp}${m.weapon ? ` 🗡️` : ""}${m.armor ? ` 🛡️` : ""}</div></div></div>`;
+  }).join("");
+}
+function addBattleLog(text) { const log = document.getElementById("battle-log"); log.innerHTML += `<div>${text}</div>`; log.scrollTop = log.scrollHeight; }
+function showEnemyHitEffect(dmg, isWeak) {
+  const slash = document.getElementById("fx-slash"), wrap = document.getElementById("enemy-sprite-wrap");
+  slash.classList.remove("show"); void slash.offsetWidth; slash.classList.add("show");
+  const pop = document.createElement("div"); pop.className = `dmg-popup ${isWeak ? "weak" : ""}`; pop.textContent = isWeak ? `WEAK! ${dmg}` : dmg;
+  wrap.appendChild(pop); setTimeout(() => pop.remove(), 600);
+}
+function setCommandButtonsEnabled(enabled) {
+  document.getElementById("cmd-atk").disabled = !enabled; document.getElementById("cmd-def").disabled = !enabled;
+  const actor = battleState && battleState.party.at(battleState.turnIdx);
+  document.getElementById("cmd-skill").disabled = !enabled || !actor || actor.sp < 2;
+}
+function prepareTurn() {
+  if (!battleState) return;
+  while (battleState.turnIdx < battleState.party.length && battleState.party.at(battleState.turnIdx).curHp <= 0) battleState.turnIdx++;
+  if (battleState.turnIdx >= battleState.party.length) {
+    battleState.phase = "enemy_turn"; setCommandButtonsEnabled(false); renderBattleScreen();
+    battleTimeout = setTimeout(executeEnemyTurn, 550 / battleSpeed); return;
+  }
+  const actor = battleState.party.at(battleState.turnIdx);
+  actor.defending = false; battleState.phase = "player_input";
+  document.getElementById("cmd-actor-label").textContent = `▶ ${actor.name} の行動`;
+  renderBattleScreen();
+  if (isAutoMode) { setCommandButtonsEnabled(false); battleTimeout = setTimeout(() => selectCommand(actor.sp >= 2 ? "skill" : "attack"), 350 / battleSpeed); }
+  else setCommandButtonsEnabled(true);
+}
+function executeEnemyTurn() {
+  if (!battleState) return;
+  const alive = battleState.party.filter(m => m.curHp > 0);
+  if (alive.length === 0) { onBattleLose(); return; }
+  battleState.enemy.turnCount++;
+  const box = document.getElementById("battle-screen-box");
+  box.classList.remove("flash-red", "shake-anim"); void box.offsetWidth; box.classList.add("flash-red", "shake-anim");
+  if (battleState.enemy.isBoss && battleState.enemy.turnCount % 3 === 0) {
+    alive.forEach(t => {
+      const eMult = getElemMultiplier(battleState.enemy.elem, t.elem);
+      let dmg = Math.floor(battleState.enemy.atk * 0.85 * eMult); if (t.defending) dmg = Math.floor(dmg * 0.4);
+      t.curHp = Math.max(0, t.curHp - dmg);
+    });
+    addBattleLog(`☄️ ${battleState.enemy.name} の全体魔法「カタストロフィ」！ パーティ全員に大ダメージ！`);
+  } else {
+    const target = alive.at(Math.floor(Math.random() * alive.length)), eMult = getElemMultiplier(battleState.enemy.elem, target.elem);
+    let dmg = Math.floor(battleState.enemy.atk * (0.85 + Math.random() * 0.3) * eMult); if (target.defending) dmg = Math.floor(dmg * 0.4);
+    target.curHp = Math.max(0, target.curHp - dmg);
+    addBattleLog(`💥 ${battleState.enemy.name} の攻撃！ ${target.name} に ${dmg} のダメージ！`);
+  }
+  renderBattleScreen();
+  if (battleState.party.every(m => m.curHp <= 0)) battleTimeout = setTimeout(onBattleLose, 450 / battleSpeed);
+  else { battleState.turnIdx = 0; battleTimeout = setTimeout(prepareTurn, 500 / battleSpeed); }
+}
+function onBattleWin() {
+  battleState.phase = "ended";
+  const st = battleState.stage;
+  const stageScale = 1 + (st - 1) * 0.18;
+  const rewardStones = Math.floor((battleState.enemy.isBoss ? 600 : 150) * stageScale);
+  const rewardBooks = Math.floor((battleState.enemy.isBoss ? 10 : 3) * (1 + (st - 1) * 0.12));
+  const rewardGold = Math.floor((battleState.enemy.isBoss ? 800 : 200) * stageScale);
+  gameData.stones += rewardStones; gameData.books += rewardBooks; gameData.gold += rewardGold;
+  gameData.stats.wins = (gameData.stats.wins || 0) + 1; gameData.stats.totalGold = (gameData.stats.totalGold || 0) + rewardGold;
+  if (st === gameData.maxStage) gameData.maxStage += 1;
+  addBattleLog(`🎉 第${st}階層 勝利！ 💎+${rewardStones} ／ 📕+${rewardBooks} ／ 🪙+${rewardGold} を獲得！`);
+  updateAllUI();
+  if (isAutoMode) { autoLapCount++; autoEarnedStones += rewardStones; updateAutoUI(); battleTimeout = setTimeout(() => startStageBattle(selectedStage), 750 / battleSpeed); }
+  else { document.getElementById("btn-retry").style.display = "block"; document.getElementById("btn-next").style.display = "block"; }
+}
+function onBattleLose() {
+  battleState.phase = "ended"; isAutoMode = false; updateAutoUI();
+  addBattleLog(`💀 パーティは全滅してしまった……`); document.getElementById("btn-retry").style.display = "block";
+}
+function exitBattle() { if (battleTimeout) { clearTimeout(battleTimeout); battleTimeout = null; } isAutoMode = false; updateAutoUI(); battleState = null; closeModal("modal-battle"); }
+window.addEventListener("DOMContentLoaded", () => { loadFromLocal(); updateAllUI(); });
+</script>
+</body>
+</html>
